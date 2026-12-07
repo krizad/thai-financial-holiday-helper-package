@@ -51,19 +51,19 @@ jobs:
           # Configure Git
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          
-          # Stage the JSON file
-          git add data/holidays.json
-          
-          # Run build to bundle the new JSON file into dist/
+
           npm run build
-          
-          # Bump patch version and commit
-          npm version patch -m "chore(data): sync holidays and bump version to %s [skip ci]"
-          
-          # Push commit and tags to the repository
-          git push origin HEAD:${{ github.ref_name }} --follow-tags
-          
+
+          # The synced JSON is already modified. Bump metadata without
+          # npm's implicit Git commit/tag, which requires a clean tree.
+          version="$(npm version patch --no-git-tag-version)"
+          git add -- data/holidays.json package.json package-lock.json
+          git commit -m "chore(data): sync holidays and bump version to $version [skip ci]"
+          git tag -a "$version" -m "$version"
+
+          # Publish the matching commit and tag to GitHub together.
+          git push --atomic origin "HEAD:refs/heads/$GITHUB_REF_NAME" "refs/tags/$version"
+
           # Publish to NPM if NPM_TOKEN is present
           if [ -n "$NODE_AUTH_TOKEN" ]; then
             npm publish --access public
