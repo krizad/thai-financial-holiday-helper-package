@@ -3,13 +3,27 @@ name: Sync Holidays
 on:
   schedule:
     - cron: '0 0 1 * *' # Run at 00:00 on the 1st of every month
-  workflow_dispatch: # Allow running manually
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional: retry publishing an existing tag (for example v1.0.3)'
+        required: false
+        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: holiday-sync-release
+  cancel-in-progress: false
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/main' && inputs.release_tag == ''
+    permissions:
+      contents: write
+    outputs:
+      release_tag: ${{ steps.version.outputs.release_tag }}
     runs-on: ubuntu-latest
     environment: Holidat Package
 
@@ -43,10 +57,9 @@ jobs:
             echo "changes=true" >> $GITHUB_OUTPUT
           fi
 
-      - name: Build, Version and Publish
+      - name: Build and tag
+        id: version
         if: steps.git-check.outputs.changes == 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           # Configure Git
           git config --global user.name "github-actions[bot]"
@@ -64,9 +77,80 @@ jobs:
           # Publish the matching commit and tag to GitHub together.
           git push --atomic origin "HEAD:refs/heads/$GITHUB_REF_NAME" "refs/tags/$version"
 
-          # Publish to NPM if NPM_TOKEN is present
-          if [ -n "$NODE_AUTH_TOKEN" ]; then
-            npm publish --access public
-          else
-            echo "NPM_TOKEN is not set, skipping NPM publish."
+          echo "release_tag=$version" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: sync
+    # The manual retry intentionally skips sync; failed or cancelled sync stops a scheduled release.
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+          ((needs.sync.result == 'skipped' && inputs.release_tag != '') ||
+           (needs.sync.result == 'success' && needs.sync.outputs.release_tag != '')) }}
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    environment: Holidat Package
+    steps:
+      - name: Checkout main with tags
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js for npm Trusted Publishing
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Validate release tag and registry version
+        id: release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || needs.sync.outputs.release_tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Release tag must be a stable version in the form vX.Y.Z." >&2
+            exit 1
           fi
+          commit="$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")"
+          if ! git merge-base --is-ancestor "$commit" HEAD; then
+            echo "Release tag must point to a commit reachable from main." >&2
+            exit 1
+          fi
+          git checkout --detach "$commit"
+          if [[ "$(node -p 'require("./package.json").name')" != '@krizad/thai-financial-holiday-helper' ||
+                "$(node -p 'require("./package.json").version')" != "${RELEASE_TAG#v}" ]]; then
+            echo "The package name or version does not match the requested release." >&2
+            exit 1
+          fi
+          latest="$(npm view @krizad/thai-financial-holiday-helper@latest version --json --registry=https://registry.npmjs.org)"
+          node - "${RELEASE_TAG#v}" "$latest" >> "$GITHUB_OUTPUT" <<'JS'
+          const [candidate, rawLatest] = process.argv.slice(2);
+          const latest = JSON.parse(rawLatest);
+          const stable = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+          if (typeof latest !== 'string' || !stable.test(latest)) {
+            throw new Error('Unable to verify a stable latest version on npm.');
+          }
+          const next = candidate.split('.').map(BigInt);
+          const current = latest.split('.').map(BigInt);
+          const index = next.findIndex((part, i) => part !== current[i]);
+          if (index === -1) {
+            console.error('This version is already npm latest; nothing to publish.');
+            console.log('publish=false');
+          } else if (next[index] < current[index]) {
+            throw new Error('Refusing to publish a version older than npm latest.');
+          } else {
+            console.log('publish=true');
+          }
+          JS
+
+      - name: Install dependencies
+        if: steps.release.outputs.publish == 'true'
+        run: npm ci
+
+      - name: Publish with OIDC
+        if: steps.release.outputs.publish == 'true'
+        run: npm publish --access public
