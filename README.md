@@ -193,3 +193,20 @@ export type DateInput = string | Date | number;
 ## 📄 ใบอนุญาต (License)
 
 โปรเจกต์นี้เผยแพร่ภายใต้ใบอนุญาต [MIT License](LICENSE)
+
+## npm release and retry
+
+The monthly **Sync Holidays** workflow syncs the BOT data, creates a Git tag when the data changes, and publishes in a separate job. It does not use `NPM_TOKEN` for publishing.
+
+Before the first publish, configure [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) in the package settings after the workflow changes are merged:
+
+- Provider: **GitHub Actions**
+- Organization or user: `krizad`
+- Repository: `thai-financial-holiday-helper-package`
+- Workflow filename: `sync.yml`
+- Environment: `Holidat Package` (the existing GitHub environment spelling)
+- Allowed actions: enable **`npm publish`** for unattended releases
+
+If Git already contains an unpublished release, open **Actions → Sync Holidays → Run workflow**, select **main**, and enter its tag (e.g. `v1.0.3`) in **release_tag**. This runs only publishing from the tagged commit: it does not fetch BOT data, increment the version, or create another tag. If that version is already npm `latest`, it exits without publishing; an older tag is rejected. Leave the input blank to run the usual sync.
+
+Check the version and packaged holiday data on npm before updating downstream lockfiles. GitHub tags and a green no-change sync do not by themselves confirm publication.
