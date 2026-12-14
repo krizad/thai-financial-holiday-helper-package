@@ -10,7 +10,7 @@
 
 ## 🌟 ฟีเจอร์หลัก (Key Features)
 
-- **ข้อมูลอัปเดตตรงเวลา:** ดึงข้อมูลตรงจาก API Gateway ของธนาคารแห่งประเทศไทย (`gateway.api.bot.or.th`) อัปเดตทุกวันที่ 1 ของเดือนผ่าน GitHub Actions
+- **ข้อมูลอัปเดตตรงเวลา:** ดึงข้อมูลตรงจาก API Gateway ของธนาคารแห่งประเทศไทย (`gateway.api.bot.or.th`) มีโหมดอ่านข้อมูลสดและโหมดใช้ข้อมูลที่มากับแพ็กเกจแบบออฟไลน์
 - **รองรับ 5 ปีย้อนหลัง:** ข้อมูลครอบคลุม 5 ปีย้อนหลังตามเวลาปัจจุบัน (รวมปีปัจจุบัน)
 - **ฟังก์ชันใช้งานสะดวก:** ค้นหา ตรวจสอบ และคำนวณวันหยุดถัดไปได้ง่ายดาย
 - **รองรับ TypeScript:** ส่งมอบ Type Definitions แบบครบถ้วนและแม่นยำ
@@ -196,7 +196,30 @@ export type DateInput = string | Date | number;
 
 ## npm release and retry
 
-The monthly **Sync Holidays** workflow syncs the BOT data, creates a Git tag when the data changes, and publishes in a separate job. It does not use `NPM_TOKEN` for publishing.
+**Sync Holidays** refreshes the public data feed daily (04:13 Asia/Bangkok) or when run manually on `main` with `release_tag` left blank. It updates only the holiday JSON and deploys it to GitHub Pages; it does not create a tag, bump a version, or publish to npm. A scheduled refresh tries the following year as well and preserves existing years. If the source omits dates already recorded, the workflow fails rather than silently deleting them. Review legitimate corrections before editing the source dataset.
+
+### Live data without npm upgrades
+
+The existing synchronous functions still use the packaged snapshot and never make a network request. Applications that want new holidays automatically can load the current feed **once per job** (for example, before computing the recap window), then use its synchronous calendar:
+
+```ts
+import { loadHolidayCalendar } from '@krizad/thai-financial-holiday-helper';
+
+const { calendar, source, checkedAt } = await loadHolidayCalendar({ timeoutMs: 3000 });
+const day = calendar.classifyDay('2026-12-16');
+if (day === 'unknown') {
+  // No holiday data for that year. Do not silently treat the weekday as a business day.
+}
+// Use calendar.isHoliday(), calendar.isBusinessDay(), ... for dates with known coverage.
+```
+
+The public feed path is `https://krizad.github.io/thai-financial-holiday-helper-package/holidays-v1.json`. Its contract is `{ schemaVersion: 1, checkedAt, holidays }`; no Bank of Thailand credentials are required to read it. `source` is `remote`, `cache`, or `bundled`. For last-known-good data across restarts, supply `cache: { get, set }` backed by durable storage; without it a failed refresh uses the packaged snapshot. Log the source and timestamp for each job; when moving a date window across New Year, check coverage for every date considered. Use separate cache storage for each feed URL.
+
+Before activating the daily feed, set this repository's **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Run **Sync Holidays** once with a blank tag, verify the Pages deployment is successful, and fetch the feed URL and check the expected dates before enabling live reads in consumers. This is separate from npm releases.
+
+### Releasing code changes to npm
+
+For code/API changes, prepare and review a version bump and commit, create the matching `vX.Y.Z` tag on `main`, then invoke the same workflow with that tag. This does not use `NPM_TOKEN`.
 
 Before the first publish, configure [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) in the package settings after the workflow changes are merged:
 
@@ -207,6 +230,6 @@ Before the first publish, configure [npm Trusted Publishing](https://docs.npmjs.
 - Environment: `Holidat Package` (the existing GitHub environment spelling)
 - Allowed actions: enable **`npm publish`** for unattended releases
 
-If Git already contains an unpublished release, open **Actions → Sync Holidays → Run workflow**, select **main**, and enter its tag (e.g. `v1.0.3`) in **release_tag**. This runs only publishing from the tagged commit: it does not fetch BOT data, increment the version, or create another tag. If that version is already npm `latest`, it exits without publishing; an older tag is rejected. Leave the input blank to run the usual sync.
+If Git already contains an unpublished release, open **Actions → Sync Holidays → Run workflow**, select **main**, and enter its tag (e.g. `v1.0.3`) in **release_tag**. This runs only publishing from the tagged commit: it does not fetch BOT data, increment the version, or create another tag. If that version is already npm `latest`, it exits without publishing; an older tag is rejected. Leave the input blank to refresh and deploy only the data feed.
 
 Check the version and packaged holiday data on npm before updating downstream lockfiles. GitHub tags and a green no-change sync do not by themselves confirm publication.

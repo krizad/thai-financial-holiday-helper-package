@@ -2,11 +2,11 @@ name: Sync Holidays
 
 on:
   schedule:
-    - cron: '0 0 1 * *' # Run at 00:00 on the 1st of every month
+    - cron: '13 21 * * *' # 04:13 Asia/Bangkok
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Optional: retry publishing an existing tag (for example v1.0.3)'
+        description: 'Optional: publish an existing tag (e.g. v1.0.3); blank refreshes data only'
         required: false
         type: string
 
@@ -22,70 +22,48 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.release_tag == ''
     permissions:
       contents: write
-    outputs:
-      release_tag: ${{ steps.version.outputs.release_tag }}
     runs-on: ubuntu-latest
     environment: Holidat Package
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          # Use GITHUB_TOKEN or a PAT with push permissions
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Sync Holidays Data
+          node-version: 24
+      - run: npm ci
+      - name: Fetch and validate holiday data
         env:
           BOT_API_AUTH: ${{ secrets.BOT_API_AUTH }}
         run: npm run sync
-
-      - name: Check for changes
-        id: git-check
+      - name: Generate and validate feed
+        run: npx --no-install ts-node scripts/build-feed.ts "$RUNNER_TEMP/holiday-feed"
+      - name: Commit only data changes
         run: |
-          if git diff --exit-code data/holidays.json > /dev/null; then
-            echo "changes=false" >> $GITHUB_OUTPUT
-          else
-            echo "changes=true" >> $GITHUB_OUTPUT
-          fi
+          if git diff --quiet -- data/holidays.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/holidays.json
+          git commit -m "chore(data): sync financial holidays"
+          git push origin HEAD:refs/heads/main
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/holiday-feed
 
-      - name: Build and tag
-        id: version
-        if: steps.git-check.outputs.changes == 'true'
-        run: |
-          # Configure Git
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-          npm run build
-
-          # The synced JSON is already modified. Bump metadata without
-          # npm's implicit Git commit/tag, which requires a clean tree.
-          version="$(npm version patch --no-git-tag-version)"
-          git add -- data/holidays.json package.json package-lock.json
-          git commit -m "chore(data): sync holidays and bump version to $version [skip ci]"
-          git tag -a "$version" -m "$version"
-
-          # Publish the matching commit and tag to GitHub together.
-          git push --atomic origin "HEAD:refs/heads/$GITHUB_REF_NAME" "refs/tags/$version"
-
-          echo "release_tag=$version" >> "$GITHUB_OUTPUT"
+  deploy-feed:
+    needs: sync
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy holiday feed
+        id: deploy
+        uses: actions/deploy-pages@v4
 
   publish:
-    needs: sync
-    # The manual retry intentionally skips sync; failed or cancelled sync stops a scheduled release.
-    if: >-
-      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
-          ((needs.sync.result == 'skipped' && inputs.release_tag != '') ||
-           (needs.sync.result == 'success' && needs.sync.outputs.release_tag != '')) }}
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''
     permissions:
       contents: read
       id-token: write
@@ -109,7 +87,7 @@ jobs:
         id: release
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.release_tag || needs.sync.outputs.release_tag }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Release tag must be a stable version in the form vX.Y.Z." >&2
