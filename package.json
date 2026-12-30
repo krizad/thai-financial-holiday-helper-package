@@ -27,7 +27,9 @@
     "test:coverage": "vitest run --coverage",
     "lint": "tsc --noEmit",
     "sync": "ts-node scripts/sync.ts",
-    "prepublishOnly": "npm test && npm run build"
+    "prepublishOnly": "npm test && npm run build",
+    "demo:dev": "npm --prefix demo run dev",
+    "demo:build": "npm run build && npm --prefix demo run build"
   },
   "keywords": [
     "thai",
@@ -68,7 +70,7 @@
   "bugs": {
     "url": "https://github.com/krizad/thai-financial-holiday-helper-package/issues"
   },
-  "homepage": "https://krizad.github.io/thai-financial-holiday-helper-demo/",
+  "homepage": "https://krizad.github.io/thai-financial-holiday-helper-package/",
   "publishConfig": {
     "access": "public"
   },

@@ -9,3 +9,5 @@ yarn-error.log*
 coverage/
 .DS_Store
 *.tgz
+demo/node_modules/
+demo/dist/
