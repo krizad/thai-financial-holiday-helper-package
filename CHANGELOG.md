@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2027-01-01
+
+### Added
+
+- Added `isWeekend(date)`, `nextBusinessDay(date)`, `previousBusinessDay(date)`, and `countBusinessDays(start, end)` helpers (exported from both `createHolidayCalendar()` and root entrypoint)
+- Updated demo playground and standardized bilingual EN/TH `README.md`
+- Upgraded `vitest` (`4.x`), `typescript` (`5.4+`), `tsup` (`8.5+`), added ESLint 9 + Prettier configs, and aligned CI matrix to Node 20/22 with `lint` + `typecheck`
+
 ## [1.0.4] - 2027-01-01
 
 ### Added

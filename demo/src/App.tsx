@@ -2,14 +2,17 @@ import { useMemo, useState } from 'react';
 import {
   addBusinessDays,
   classifyDay,
+  countBusinessDays,
   coveredYears,
-  getBusinessDaysInRange,
   getHoliday,
   getHolidays,
   getHolidaysInRange,
   getNextHoliday,
   isBusinessDay,
   isHoliday,
+  isWeekend,
+  nextBusinessDay,
+  previousBusinessDay,
 } from '@krizad/thai-financial-holiday-helper';
 import { DemoLayout, useDemoLang, type DemoLang } from './components/DemoLayout';
 import { CodeBlock } from './components/CodeBlock';
@@ -98,6 +101,8 @@ const COPY: Record<
     detailNull: string;
     nextLabel: string;
     nextNull: string;
+    prevBizLabel: string;
+    nextBizLabel: string;
     inDays: (n: number) => string;
     calcTitle: string;
     calcDesc: string;
@@ -166,6 +171,8 @@ const COPY: Record<
     detailNull: 'null (ไม่ใช่วันหยุดสถาบันการเงิน)',
     nextLabel: 'วันหยุดถัดไป (getNextHoliday)',
     nextNull: 'null (ไม่มีข้อมูลวันหยุดหลังจากวันนี้)',
+    prevBizLabel: 'วันทำการก่อนหน้า (previousBusinessDay)',
+    nextBizLabel: 'วันทำการถัดไป (nextBusinessDay)',
     inDays: (n) => `อีก ${n} วัน`,
     calcTitle: 'บวกหรือลบวันทำการ — addBusinessDays(date, days)',
     calcDesc: 'ใส่จำนวนเต็มบวกเพื่อเดินหน้า หรือติดลบเพื่อย้อนหลัง',
@@ -176,7 +183,7 @@ const COPY: Record<
     quickPick: 'เลือกด่วน:',
     daySuffix: (n) => `${n > 0 ? `+${n}` : n} วัน`,
     rangeTitle: 'นับจำนวนวันทำการและวันหยุดในช่วงวันที่',
-    rangeDesc: 'ใช้ getBusinessDaysInRange() และ getHolidaysInRange()',
+    rangeDesc: 'ใช้ countBusinessDays() และ getHolidaysInRange()',
     rangeStartLabel: 'ตั้งแต่วันที่',
     rangeEndLabel: 'ถึงวันที่',
     rangeBizLabel: 'จำนวนวันทำการทั้งหมด',
@@ -197,6 +204,7 @@ const COPY: Record<
         desc: 'ตรวจสอบวันที่ได้ทั้ง string (YYYY-MM-DD), Date object และ timestamp พร้อม classifyDay ที่แยกสถานะ unknown เมื่อปีอยู่นอกช่วงข้อมูล',
         code: `import {
   isHoliday,
+  isWeekend,
   isBusinessDay,
   classifyDay,
   getHoliday,
@@ -205,6 +213,7 @@ const COPY: Record<
 } from '@krizad/thai-financial-holiday-helper';
 
 isHoliday('2026-01-01');     // true
+isWeekend('2026-01-03');     // true (วันเสาร์)
 isBusinessDay('2026-01-05'); // true
 classifyDay('2026-01-01');   // 'holiday' | 'weekend' | 'business' | 'unknown'
 
@@ -220,13 +229,18 @@ console.log(coveredYears);   // รายการปีที่มีข้อ
         desc: 'ข้ามวันเสาร์-อาทิตย์และวันหยุดธนาคารให้อัตโนมัติ เหมาะสำหรับคำนวณวันครบกำหนดชำระ วันโอนเงิน หรือ SLA',
         code: `import {
   addBusinessDays,
+  nextBusinessDay,
+  previousBusinessDay,
+  countBusinessDays,
   getBusinessDaysInRange,
   getHolidaysInRange,
 } from '@krizad/thai-financial-holiday-helper';
 
-const dueDate = addBusinessDays('2026-04-10', 3);  // ข้ามสงกรานต์และเสาร์-อาทิตย์
-const prevBiz = addBusinessDays('2026-01-05', -1); // ย้อนกลับไปวันทำการก่อนหน้า
+const dueDate = addBusinessDays('2026-04-10', 3); // ข้ามสงกรานต์และเสาร์-อาทิตย์
+const nextBiz = nextBusinessDay('2025-12-31');    // Date (2026-01-05)
+const prevBiz = previousBusinessDay('2026-01-05'); // Date (2025-12-30)
 
+const totalBiz = countBusinessDays('2026-01-01', '2026-01-31');
 const bizDays = getBusinessDaysInRange('2026-01-01', '2026-01-31');
 const holidays = getHolidaysInRange('2026-01-01', '2026-01-31');`,
       },
@@ -299,6 +313,8 @@ console.log(calendar.isBusinessDay('2027-01-04'));`,
     detailNull: 'null (not a financial institution holiday)',
     nextLabel: 'Next Holiday (getNextHoliday)',
     nextNull: 'null (no upcoming holiday in dataset)',
+    prevBizLabel: 'Previous Business Day (previousBusinessDay)',
+    nextBizLabel: 'Next Business Day (nextBusinessDay)',
     inDays: (n) => `in ${n} day${n === 1 ? '' : 's'}`,
     calcTitle: 'Add or subtract business days — addBusinessDays(date, days)',
     calcDesc: 'Use a positive integer to move forward, or a negative integer to move backward.',
@@ -309,7 +325,7 @@ console.log(calendar.isBusinessDay('2027-01-04'));`,
     quickPick: 'Quick pick:',
     daySuffix: (n) => `${n > 0 ? `+${n}` : n} day${Math.abs(n) === 1 ? '' : 's'}`,
     rangeTitle: 'Count business days & holidays in a date range',
-    rangeDesc: 'Powered by getBusinessDaysInRange() and getHolidaysInRange()',
+    rangeDesc: 'Powered by countBusinessDays() and getHolidaysInRange()',
     rangeStartLabel: 'Start date',
     rangeEndLabel: 'End date',
     rangeBizLabel: 'Total business days',
@@ -330,6 +346,7 @@ console.log(calendar.isBusinessDay('2027-01-04'));`,
         desc: 'Accepts YYYY-MM-DD strings, Date objects, or timestamps. Use classifyDay to distinguish unknown years outside coveredYears.',
         code: `import {
   isHoliday,
+  isWeekend,
   isBusinessDay,
   classifyDay,
   getHoliday,
@@ -338,6 +355,7 @@ console.log(calendar.isBusinessDay('2027-01-04'));`,
 } from '@krizad/thai-financial-holiday-helper';
 
 isHoliday('2026-01-01');     // true
+isWeekend('2026-01-03');     // true (Saturday)
 isBusinessDay('2026-01-05'); // true
 classifyDay('2026-01-01');   // 'holiday' | 'weekend' | 'business' | 'unknown'
 
@@ -353,13 +371,18 @@ console.log(coveredYears);   // frozen sorted list of covered years`,
         desc: 'Automatically skips weekends and BOT holidays — ideal for settlement dates, due dates, and SLA tracking.',
         code: `import {
   addBusinessDays,
+  nextBusinessDay,
+  previousBusinessDay,
+  countBusinessDays,
   getBusinessDaysInRange,
   getHolidaysInRange,
 } from '@krizad/thai-financial-holiday-helper';
 
-const dueDate = addBusinessDays('2026-04-10', 3);  // skips Songkran & weekend
-const prevBiz = addBusinessDays('2026-01-05', -1); // previous business day
+const dueDate = addBusinessDays('2026-04-10', 3); // skips Songkran & weekend
+const nextBiz = nextBusinessDay('2025-12-31');    // Date (2026-01-05)
+const prevBiz = previousBusinessDay('2026-01-05'); // Date (2025-12-30)
 
+const totalBiz = countBusinessDays('2026-01-01', '2026-01-31');
 const bizDays = getBusinessDaysInRange('2026-01-01', '2026-01-31');
 const holidays = getHolidaysInRange('2026-01-01', '2026-01-31');`,
       },
@@ -417,11 +440,14 @@ function App() {
     try {
       const status = classifyDay(dateInput);
       const hol = isHoliday(dateInput);
+      const weekend = isWeekend(dateInput);
       const biz = isBusinessDay(dateInput);
       const detail = getHoliday(dateInput);
       const next = getNextHoliday(dateInput);
+      const prevBiz = toLocalDateStr(previousBusinessDay(dateInput));
+      const nextBiz = toLocalDateStr(nextBusinessDay(dateInput));
       const daysUntilNext = next ? daysBetween(dateInput, next.Date) : null;
-      return { ok: true as const, status, hol, biz, detail, next, daysUntilNext };
+      return { ok: true as const, status, hol, weekend, biz, detail, next, prevBiz, nextBiz, daysUntilNext };
     } catch (err) {
       return { ok: false as const, message: err instanceof Error ? err.message : String(err) };
     }
@@ -445,9 +471,9 @@ function App() {
   const rangeResult = useMemo(() => {
     if (!rangeStart || !rangeEnd) return null;
     try {
-      const bizDays = getBusinessDaysInRange(rangeStart, rangeEnd);
+      const businessDays = countBusinessDays(rangeStart, rangeEnd);
       const holidays = getHolidaysInRange(rangeStart, rangeEnd);
-      return { businessDays: bizDays.length, holidays: holidays.length };
+      return { businessDays, holidays: holidays.length };
     } catch {
       return null;
     }
@@ -567,12 +593,23 @@ function App() {
                     <span className={`badge ${checkResult.hol ? 'badge-danger' : 'badge-neutral'}`}>
                       isHoliday: {String(checkResult.hol)}
                     </span>
+                    <span className={`badge ${checkResult.weekend ? 'badge-warning' : 'badge-neutral'}`}>
+                      isWeekend: {String(checkResult.weekend)}
+                    </span>
                     <span className={`badge ${checkResult.biz ? 'badge-success' : 'badge-neutral'}`}>
                       isBusinessDay: {String(checkResult.biz)}
                     </span>
                   </div>
 
                   <div className="output-grid mt-3">
+                    <div className="output-box">
+                      <div className="output-label">{c.prevBizLabel}</div>
+                      <div className="output-value">{checkResult.prevBiz}</div>
+                    </div>
+                    <div className="output-box">
+                      <div className="output-label">{c.nextBizLabel}</div>
+                      <div className="output-value">{checkResult.nextBiz}</div>
+                    </div>
                     <div className="output-box">
                       <div className="output-label">{c.detailLabel}</div>
                       {checkResult.detail ? (

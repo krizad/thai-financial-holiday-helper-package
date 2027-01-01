@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isHoliday, getHolidays, getNextHoliday, getHolidaysInRange, rawHolidays, getHoliday, isBusinessDay, addBusinessDays, getBusinessDaysInRange, coveredYears, classifyDay } from '../index';
+import { isHoliday, isWeekend, getHolidays, getNextHoliday, getHolidaysInRange, rawHolidays, getHoliday, isBusinessDay, addBusinessDays, nextBusinessDay, previousBusinessDay, countBusinessDays, getBusinessDaysInRange, coveredYears, classifyDay } from '../index';
 
 describe('Thai Financial Holiday API', () => {
   it('should verify rawHolidays has data', () => {
@@ -202,9 +202,37 @@ describe('Thai Financial Holiday API', () => {
 
     it('should reject invalid calendar dates like 2026-02-30 across lookup functions', () => {
       expect(() => isHoliday('2026-02-30')).toThrow(TypeError);
+      expect(() => isWeekend('2026-02-30')).toThrow(TypeError);
       expect(() => getHoliday('2026-02-30')).toThrow(TypeError);
       expect(() => isBusinessDay('2026-02-30')).toThrow(TypeError);
       expect(() => classifyDay('2026-02-30')).toThrow(TypeError);
+      expect(() => countBusinessDays('2026-02-30', '2026-03-01')).toThrow(TypeError);
+    });
+  });
+
+  describe('isWeekend, nextBusinessDay, previousBusinessDay, countBusinessDays', () => {
+    const toDateStr = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    it('should detect weekends accurately', () => {
+      expect(isWeekend('2026-01-03')).toBe(true); // Saturday
+      expect(isWeekend('2026-01-04')).toBe(true); // Sunday
+      expect(isWeekend('2026-01-05')).toBe(false); // Monday
+      expect(isWeekend('2026-01-01')).toBe(false); // Thursday holiday
+    });
+
+    it('should compute nextBusinessDay and previousBusinessDay skipping weekends and holidays', () => {
+      expect(toDateStr(nextBusinessDay('2025-12-31'))).toBe('2026-01-05');
+      expect(toDateStr(previousBusinessDay('2026-01-05'))).toBe('2025-12-30');
+    });
+
+    it('should count business days matching getBusinessDaysInRange().length', () => {
+      expect(countBusinessDays('2026-01-01', '2026-01-06')).toBe(
+        getBusinessDaysInRange('2026-01-01', '2026-01-06').length,
+      );
+      expect(countBusinessDays('2026-01-05', '2026-01-05')).toBe(1);
+      expect(countBusinessDays('2026-01-01', '2026-01-01')).toBe(0);
+      expect(countBusinessDays('2026-01-06', '2026-01-01')).toBe(0);
     });
   });
 });

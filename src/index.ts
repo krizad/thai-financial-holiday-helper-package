@@ -13,9 +13,13 @@ const bundled = createHolidayCalendar(holidaysData);
 
 export const {
   isHoliday,
+  isWeekend,
   getHoliday,
   isBusinessDay,
   addBusinessDays,
+  nextBusinessDay,
+  previousBusinessDay,
+  countBusinessDays,
   getHolidays,
   getNextHoliday,
   getHolidaysInRange,

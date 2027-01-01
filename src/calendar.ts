@@ -207,5 +207,73 @@ export function createHolidayCalendar(rows: readonly BOTHoliday[]) {
     return businessDays;
   }
 
-  return { isHoliday, getHoliday, isBusinessDay, addBusinessDays, getHolidays, getNextHoliday, getHolidaysInRange, getBusinessDaysInRange, coveredYears, classifyDay };
+  /**
+   * Checks if a given date falls on a weekend (Saturday or Sunday).
+   * @param date - Date object, timestamp, or date string
+   */
+  function isWeekend(date: DateInput): boolean {
+    normalizeDate(date);
+    const dayOfWeek = getLocalDateObject(date).getDay();
+    return dayOfWeek === 0 || dayOfWeek === 6;
+  }
+
+  /**
+   * Returns the next business day strictly after the given date.
+   * @param date - Start date
+   */
+  function nextBusinessDay(date: DateInput): Date {
+    return addBusinessDays(date, 1);
+  }
+
+  /**
+   * Returns the previous business day strictly before the given date.
+   * @param date - Start date
+   */
+  function previousBusinessDay(date: DateInput): Date {
+    return addBusinessDays(date, -1);
+  }
+
+  /**
+   * Counts business days within a date range (inclusive) without allocating Date objects.
+   * @param start - Start date of the range
+   * @param end - End date of the range
+   */
+  function countBusinessDays(start: DateInput, end: DateInput): number {
+    normalizeDate(start);
+    normalizeDate(end);
+    const dStart = getLocalDateObject(start);
+    const dEnd = getLocalDateObject(end);
+    dStart.setHours(12, 0, 0, 0);
+    dEnd.setHours(12, 0, 0, 0);
+
+    if (dStart > dEnd) return 0;
+
+    let count = 0;
+    const current = new Date(dStart);
+    while (current <= dEnd) {
+      const dow = current.getDay();
+      if (dow !== 0 && dow !== 6 && !holidayMap.has(formatLocalDate(current))) {
+        count++;
+      }
+      current.setDate(current.getDate() + 1);
+    }
+    return count;
+  }
+
+  return {
+    isHoliday,
+    isWeekend,
+    getHoliday,
+    isBusinessDay,
+    addBusinessDays,
+    nextBusinessDay,
+    previousBusinessDay,
+    countBusinessDays,
+    getHolidays,
+    getNextHoliday,
+    getHolidaysInRange,
+    getBusinessDaysInRange,
+    coveredYears,
+    classifyDay,
+  };
 }
