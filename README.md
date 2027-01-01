@@ -150,9 +150,12 @@ If the tag's version is already npm `latest`, the workflow exits without publish
 
 | Package | Description | Demo |
 | --- | --- | --- |
-| [`@krizad/thai-id-helper`](https://www.npmjs.com/package/@krizad/thai-id-helper) | Thai National ID & Laser ID validator, formatter, PDPA masker, and metadata extractor | [Live Demo](https://krizad.github.io/thai-id-helper-package/) |
-| [`@krizad/thai-address-helper`](https://www.npmjs.com/package/@krizad/thai-address-helper) | Prefix-aware Thai address search, cascading dropdowns, and zipcode reverse lookup | [Live Demo](https://krizad.github.io/thai-address-helper-package/) |
-| [`@krizad/thai-financial-holiday-helper`](https://www.npmjs.com/package/@krizad/thai-financial-holiday-helper) | BOT Thai financial institution holidays, business-day math, and live feed loader | [Live Demo](https://krizad.github.io/thai-financial-holiday-helper-package/) |
+| [`@krizad/thai-id-helper`](https://www.npmjs.com/package/@krizad/thai-id-helper) | Thai National ID (77 provinces, 927 districts) & Laser ID toolkit | [Live Demo](https://krizad.github.io/thai-id-helper-package/) |
+| [`@krizad/thai-address-helper`](https://www.npmjs.com/package/@krizad/thai-address-helper) | Prefix-aware Thai address search, cascading dropdowns & reverse lookup | [Live Demo](https://krizad.github.io/thai-address-helper-package/) |
+| [`@krizad/thai-financial-holiday-helper`](https://www.npmjs.com/package/@krizad/thai-financial-holiday-helper) | BOT Thai financial holidays, business-day math & live feed loader | [Live Demo](https://krizad.github.io/thai-financial-holiday-helper-package/) |
+| [`@krizad/thai-baht-text`](https://www.npmjs.com/package/@krizad/thai-baht-text) | Thai Baht text converter, number reading, Thai digits & currency formatting | [Live Demo](https://krizad.github.io/thai-baht-text-package/) |
+| [`@krizad/thai-phone-helper`](https://www.npmjs.com/package/@krizad/thai-phone-helper) | Thai phone validator, `+66`/E.164 formatter, PDPA masker & NBTC area codes | [Live Demo](https://krizad.github.io/thai-phone-helper-package/) |
+| [`@krizad/thai-date-helper`](https://www.npmjs.com/package/@krizad/thai-date-helper) | Buddhist Era (พ.ศ.) date formatter, parser, Thai digits & relative time | [Live Demo](https://krizad.github.io/thai-date-helper-package/) |
 
 ## License
 

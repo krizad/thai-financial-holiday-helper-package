@@ -1,17 +1,26 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   IconCalendar,
+  IconCalendarCheck,
   IconCheck,
+  IconCoins,
   IconCopy,
   IconGithub,
   IconIdCard,
   IconMapPin,
   IconMoon,
+  IconPhone,
   IconPlay,
   IconSun,
 } from './Icons';
 
-export type PackageId = 'thai-id' | 'thai-address' | 'thai-holiday';
+export type PackageId =
+  | 'thai-id'
+  | 'thai-address'
+  | 'thai-holiday'
+  | 'thai-baht'
+  | 'thai-phone'
+  | 'thai-date';
 export type DemoLang = 'th' | 'en';
 
 export interface UseCaseItem {
@@ -36,24 +45,45 @@ interface DemoLayoutProps {
 const SUITE_LINKS: { id: PackageId; label: string; url: string; pkg: string; icon: ReactNode }[] = [
   {
     id: 'thai-id',
-    label: 'Thai ID',
+    label: 'ID',
     url: 'https://krizad.github.io/thai-id-helper-package/',
     pkg: '@krizad/thai-id-helper',
     icon: <IconIdCard size={14} />,
   },
   {
     id: 'thai-address',
-    label: 'Thai Address',
+    label: 'Address',
     url: 'https://krizad.github.io/thai-address-helper-package/',
     pkg: '@krizad/thai-address-helper',
     icon: <IconMapPin size={14} />,
   },
   {
     id: 'thai-holiday',
-    label: 'Thai Holiday',
+    label: 'Holiday',
     url: 'https://krizad.github.io/thai-financial-holiday-helper-package/',
     pkg: '@krizad/thai-financial-holiday-helper',
     icon: <IconCalendar size={14} />,
+  },
+  {
+    id: 'thai-baht',
+    label: 'Baht',
+    url: 'https://krizad.github.io/thai-baht-text-package/',
+    pkg: '@krizad/thai-baht-text',
+    icon: <IconCoins size={14} />,
+  },
+  {
+    id: 'thai-phone',
+    label: 'Phone',
+    url: 'https://krizad.github.io/thai-phone-helper-package/',
+    pkg: '@krizad/thai-phone-helper',
+    icon: <IconPhone size={14} />,
+  },
+  {
+    id: 'thai-date',
+    label: 'Date',
+    url: 'https://krizad.github.io/thai-date-helper-package/',
+    pkg: '@krizad/thai-date-helper',
+    icon: <IconCalendarCheck size={14} />,
   },
 ];
 
@@ -61,6 +91,9 @@ const ACTIVE_BRAND_ICON: Record<PackageId, ReactNode> = {
   'thai-id': <IconIdCard size={16} />,
   'thai-address': <IconMapPin size={16} />,
   'thai-holiday': <IconCalendar size={16} />,
+  'thai-baht': <IconCoins size={16} />,
+  'thai-phone': <IconPhone size={16} />,
+  'thai-date': <IconCalendarCheck size={16} />,
 };
 
 function getInitialTheme(): 'light' | 'dark' {
