@@ -1,459 +1,789 @@
-import { useState, useMemo } from "react";
-import { isHoliday, isBusinessDay, getHoliday, getHolidays, getNextHoliday, getHolidaysInRange, addBusinessDays, getBusinessDaysInRange } from "@krizad/thai-financial-holiday-helper";
-import CodeBlock from "./CodeBlock";
+import { useMemo, useState } from 'react';
+import {
+  addBusinessDays,
+  classifyDay,
+  coveredYears,
+  getBusinessDaysInRange,
+  getHoliday,
+  getHolidays,
+  getHolidaysInRange,
+  getNextHoliday,
+  isBusinessDay,
+  isHoliday,
+} from '@krizad/thai-financial-holiday-helper';
+import { DemoLayout, useDemoLang, type DemoLang } from './components/DemoLayout';
+import { CodeBlock } from './components/CodeBlock';
 
-function getTodayStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+type PlaygroundTab = 'check' | 'calc' | 'calendar';
+
+const MONTHS_TH = [
+  'ทุกเดือน',
+  'มกราคม',
+  'กุมภาพันธ์',
+  'มีนาคม',
+  'เมษายน',
+  'พฤษภาคม',
+  'มิถุนายน',
+  'กรกฎาคม',
+  'สิงหาคม',
+  'กันยายน',
+  'ตุลาคม',
+  'พฤศจิกายน',
+  'ธันวาคม',
+];
+
+const MONTHS_EN = [
+  'All months',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const SHORT_MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const SHORT_MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function toLocalDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function formatDateThai(dateStr: string): string {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const months = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-  return `${d} ${months[m - 1]} ${y + 543}`;
+function formatDisplayDate(dateStr: string, lang: DemoLang): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return lang === 'en' ? `${d} ${SHORT_MONTHS_EN[m - 1]} ${y}` : `${d} ${SHORT_MONTHS_TH[m - 1]} ${y + 543}`;
 }
 
-function daysDifference(from: string, to: string): number {
-  const a = new Date(from + "T00:00:00");
-  const b = new Date(to + "T00:00:00");
-  return Math.ceil((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
+function daysBetween(from: string, to: string): number {
+  const a = new Date(`${from}T12:00:00`);
+  const b = new Date(`${to}T12:00:00`);
+  return Math.round((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-const MONTHS = ["ทุกเดือน", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+function findNextWeekend(year: number): string {
+  for (let d = 1; d <= 10; d++) {
+    const dt = new Date(year, 0, d, 12, 0, 0);
+    if (dt.getDay() === 0 || dt.getDay() === 6) return toLocalDateStr(dt);
+  }
+  return `${year}-01-03`;
+}
+
+const COPY: Record<
+  DemoLang,
+  {
+    title: string;
+    subtitle: (firstYear: number, lastYear: number) => string;
+    useCases: { title: string; description: string }[];
+    playgroundTitle: string;
+    playgroundDesc: string;
+    tabCheck: string;
+    tabCalc: string;
+    tabCalendar: string;
+    dateLabel: string;
+    coveredLabel: string;
+    tryDates: string;
+    presetToday: string;
+    presetNewYear: string;
+    presetSongkran: string;
+    presetWeekend: string;
+    presetUnknown: string;
+    statusLabels: Record<'holiday' | 'weekend' | 'business' | 'unknown', string>;
+    detailLabel: string;
+    detailNull: string;
+    nextLabel: string;
+    nextNull: string;
+    inDays: (n: number) => string;
+    calcTitle: string;
+    calcDesc: string;
+    calcStartLabel: string;
+    calcDaysLabel: string;
+    calcResultLabel: string;
+    calcInvalid: string;
+    quickPick: string;
+    daySuffix: (n: number) => string;
+    rangeTitle: string;
+    rangeDesc: string;
+    rangeStartLabel: string;
+    rangeEndLabel: string;
+    rangeBizLabel: string;
+    rangeHolLabel: string;
+    daysUnit: (n: number) => string;
+    calYearLabel: string;
+    calYearOption: (y: number) => string;
+    calMonthLabel: string;
+    months: string[];
+    calCount: (n: number) => string;
+    calEmpty: string;
+    examplesTitle: string;
+    examplesDesc: string;
+    examples: { id: string; title: string; desc: string; code: string }[];
+  }
+> = {
+  th: {
+    title: 'Thai Financial Holiday Helper',
+    subtitle: (first, last) =>
+      `ข้อมูลวันหยุดสถาบันการเงินไทยจาก ธปท. (ครอบคลุมปี ${first}–${last}) พร้อมฟังก์ชันตรวจสอบวันทำการ คำนวณบวก/ลบวันทำการ และโหลดข้อมูลล่าสุดออนไลน์ได้`,
+    useCases: [
+      {
+        title: 'ตรวจสอบวันทำการก่อนโอนเงิน / Batch',
+        description: 'เช็กได้ทันทีว่าวันนั้นเป็นวันหยุดธนาคาร เสาร์-อาทิตย์ วันทำการ หรือปีที่ยังไม่มีข้อมูล (unknown)',
+      },
+      {
+        title: 'คำนวณวันครบกำหนด & SLA',
+        description: 'บวกหรือลบจำนวนวันทำการโดยข้ามวันหยุดธนาคารและเสาร์-อาทิตย์ให้อัตโนมัติ',
+      },
+      {
+        title: 'รองรับทั้ง Offline และ Live Feed',
+        description: 'ใช้งานข้อมูลในแพ็กเกจแบบไม่ต้องต่อเน็ต หรือใช้ loadHolidayCalendar() เพื่อรับวันหยุดปีใหม่ล่าสุด',
+      },
+    ],
+    playgroundTitle: 'ทดลองใช้งานจริง',
+    playgroundDesc: 'สลับแท็บเพื่อตรวจสอบวันที่ คำนวณวันทำการ หรือดูปฏิทินวันหยุดรายปีและรายเดือน',
+    tabCheck: '1. ตรวจสอบวันที่',
+    tabCalc: '2. คำนวณวันทำการ',
+    tabCalendar: '3. ปฏิทินวันหยุด',
+    dateLabel: 'เลือกวันที่ต้องการตรวจสอบ',
+    coveredLabel: 'ช่วงปีที่มีข้อมูลในแพ็กเกจ (coveredYears)',
+    tryDates: 'ลองวันที่:',
+    presetToday: 'วันนี้',
+    presetNewYear: 'วันขึ้นปีใหม่',
+    presetSongkran: 'สงกรานต์',
+    presetWeekend: 'วันหยุดเสาร์-อาทิตย์',
+    presetUnknown: 'ปีนอกช่วงข้อมูล (unknown)',
+    statusLabels: {
+      holiday: 'holiday — วันหยุดสถาบันการเงิน',
+      weekend: 'weekend — วันหยุดสุดสัปดาห์',
+      business: 'business — วันทำการ',
+      unknown: 'unknown — อยู่นอกช่วงปีที่มีข้อมูล',
+    },
+    detailLabel: 'รายละเอียดวันหยุด (getHoliday)',
+    detailNull: 'null (ไม่ใช่วันหยุดสถาบันการเงิน)',
+    nextLabel: 'วันหยุดถัดไป (getNextHoliday)',
+    nextNull: 'null (ไม่มีข้อมูลวันหยุดหลังจากวันนี้)',
+    inDays: (n) => `อีก ${n} วัน`,
+    calcTitle: 'บวกหรือลบวันทำการ — addBusinessDays(date, days)',
+    calcDesc: 'ใส่จำนวนเต็มบวกเพื่อเดินหน้า หรือติดลบเพื่อย้อนหลัง',
+    calcStartLabel: 'วันเริ่มต้น',
+    calcDaysLabel: 'จำนวนวันทำการ (บวก / ลบ)',
+    calcResultLabel: 'ผลลัพธ์วันที่',
+    calcInvalid: 'กรุณาระบุจำนวนเต็ม',
+    quickPick: 'เลือกด่วน:',
+    daySuffix: (n) => `${n > 0 ? `+${n}` : n} วัน`,
+    rangeTitle: 'นับจำนวนวันทำการและวันหยุดในช่วงวันที่',
+    rangeDesc: 'ใช้ getBusinessDaysInRange() และ getHolidaysInRange()',
+    rangeStartLabel: 'ตั้งแต่วันที่',
+    rangeEndLabel: 'ถึงวันที่',
+    rangeBizLabel: 'จำนวนวันทำการทั้งหมด',
+    rangeHolLabel: 'จำนวนวันหยุดสถาบันการเงิน',
+    daysUnit: (n) => `${n.toLocaleString()} วัน`,
+    calYearLabel: 'ปี (ค.ศ.)',
+    calYearOption: (y) => `${y} (พ.ศ. ${y + 543})`,
+    calMonthLabel: 'เดือน',
+    months: MONTHS_TH,
+    calCount: (n) => `ทั้งหมด ${n} วันหยุด`,
+    calEmpty: 'ไม่มีวันหยุดสถาบันการเงินในเดือนที่เลือก',
+    examplesTitle: 'ตัวอย่างการใช้งานโค้ดครบทุกฟังก์ชัน',
+    examplesDesc: 'คัดลอกไปใช้งานในระบบการเงิน บัญชี หรือตั้งเวลาทำงานอัตโนมัติได้ทันที',
+    examples: [
+      {
+        id: 'check',
+        title: 'ตรวจสอบวันหยุด วันทำการ และสถานะวัน (classifyDay)',
+        desc: 'ตรวจสอบวันที่ได้ทั้ง string (YYYY-MM-DD), Date object และ timestamp พร้อม classifyDay ที่แยกสถานะ unknown เมื่อปีอยู่นอกช่วงข้อมูล',
+        code: `import {
+  isHoliday,
+  isBusinessDay,
+  classifyDay,
+  getHoliday,
+  getNextHoliday,
+  coveredYears,
+} from '@krizad/thai-financial-holiday-helper';
+
+isHoliday('2026-01-01');     // true
+isBusinessDay('2026-01-05'); // true
+classifyDay('2026-01-01');   // 'holiday' | 'weekend' | 'business' | 'unknown'
+
+const detail = getHoliday('2026-01-01');
+// { Date: '2026-01-01', HolidayDescriptionThai: 'วันขึ้นปีใหม่', ... }
+
+const next = getNextHoliday('2026-01-05');
+console.log(coveredYears);   // รายการปีที่มีข้อมูลครบในแพ็กเกจ`,
+      },
+      {
+        id: 'calc',
+        title: 'คำนวณบวก/ลบวันทำการและนับวันทำการในช่วงวันที่',
+        desc: 'ข้ามวันเสาร์-อาทิตย์และวันหยุดธนาคารให้อัตโนมัติ เหมาะสำหรับคำนวณวันครบกำหนดชำระ วันโอนเงิน หรือ SLA',
+        code: `import {
+  addBusinessDays,
+  getBusinessDaysInRange,
+  getHolidaysInRange,
+} from '@krizad/thai-financial-holiday-helper';
+
+const dueDate = addBusinessDays('2026-04-10', 3);  // ข้ามสงกรานต์และเสาร์-อาทิตย์
+const prevBiz = addBusinessDays('2026-01-05', -1); // ย้อนกลับไปวันทำการก่อนหน้า
+
+const bizDays = getBusinessDaysInRange('2026-01-01', '2026-01-31');
+const holidays = getHolidaysInRange('2026-01-01', '2026-01-31');`,
+      },
+      {
+        id: 'list',
+        title: 'ดึงรายการวันหยุดทั้งปีหรือรายเดือน',
+        desc: 'ใช้สร้างหน้าปฏิทิน Dropdown หรือส่งข้อมูลต่อให้ระบบแจ้งเตือนภายในองค์กร',
+        code: `import { getHolidays } from '@krizad/thai-financial-holiday-helper';
+
+const all = getHolidays();              // ทุกปีที่มีในข้อมูล
+const year2026 = getHolidays(2026);     // เฉพาะปี 2026
+const april2026 = getHolidays(2026, 4); // เฉพาะเดือนเมษายน 2026`,
+      },
+      {
+        id: 'feed',
+        title: 'โหลดข้อมูลล่าสุดออนไลน์พร้อม Fallback & Cache',
+        desc: 'สำหรับงาน Production ที่ต้องการรับข้อมูลวันหยุดปีใหม่ทันทีที่ ธปท. ประกาศโดยไม่ต้องอัปเดตเวอร์ชันแพ็กเกจ',
+        code: `import { loadHolidayCalendar } from '@krizad/thai-financial-holiday-helper';
+
+const { calendar, source, checkedAt } = await loadHolidayCalendar({
+  timeoutMs: 5000,
+  // cache: { get: ..., set: ... } (ทางเลือกสำหรับเก็บ last-known-good)
+});
+
+console.log(source); // 'remote' | 'cache' | 'bundled'
+console.log(checkedAt);
+console.log(calendar.classifyDay('2027-01-01'));
+console.log(calendar.isBusinessDay('2027-01-04'));`,
+      },
+    ],
+  },
+  en: {
+    title: 'Thai Financial Holiday Helper',
+    subtitle: (first, last) =>
+      `Official Bank of Thailand (BOT) financial institution holidays (${first}–${last}) with business-day checks, date math, calendar filtering, and an optional live feed loader.`,
+    useCases: [
+      {
+        title: 'Pre-flight Checks for Transfers & Batches',
+        description: 'Know instantly whether a date is a bank holiday, weekend, business day, or outside covered years (unknown).',
+      },
+      {
+        title: 'Due Dates & SLA Calculation',
+        description: 'Add or subtract business days while automatically skipping weekends and official bank holidays.',
+      },
+      {
+        title: 'Offline Snapshot or Live Feed',
+        description: 'Use the bundled offline dataset zero-config, or call loadHolidayCalendar() to fetch the latest BOT feed.',
+      },
+    ],
+    playgroundTitle: 'Interactive Playground',
+    playgroundDesc: 'Switch tabs to check a date, calculate business days, or browse the yearly and monthly holiday calendar.',
+    tabCheck: '1. Date Checker',
+    tabCalc: '2. Business Day Calc',
+    tabCalendar: '3. Holiday Calendar',
+    dateLabel: 'Select a date to check',
+    coveredLabel: 'Years covered in bundle (coveredYears)',
+    tryDates: 'Try date:',
+    presetToday: 'Today',
+    presetNewYear: "New Year's Day",
+    presetSongkran: 'Songkran',
+    presetWeekend: 'Weekend',
+    presetUnknown: 'Uncovered year (unknown)',
+    statusLabels: {
+      holiday: 'holiday — Bank holiday',
+      weekend: 'weekend — Saturday / Sunday',
+      business: 'business — Business day',
+      unknown: 'unknown — Outside covered years',
+    },
+    detailLabel: 'Holiday Details (getHoliday)',
+    detailNull: 'null (not a financial institution holiday)',
+    nextLabel: 'Next Holiday (getNextHoliday)',
+    nextNull: 'null (no upcoming holiday in dataset)',
+    inDays: (n) => `in ${n} day${n === 1 ? '' : 's'}`,
+    calcTitle: 'Add or subtract business days — addBusinessDays(date, days)',
+    calcDesc: 'Use a positive integer to move forward, or a negative integer to move backward.',
+    calcStartLabel: 'Start date',
+    calcDaysLabel: 'Business days (+/-)',
+    calcResultLabel: 'Resulting date',
+    calcInvalid: 'Please enter an integer',
+    quickPick: 'Quick pick:',
+    daySuffix: (n) => `${n > 0 ? `+${n}` : n} day${Math.abs(n) === 1 ? '' : 's'}`,
+    rangeTitle: 'Count business days & holidays in a date range',
+    rangeDesc: 'Powered by getBusinessDaysInRange() and getHolidaysInRange()',
+    rangeStartLabel: 'Start date',
+    rangeEndLabel: 'End date',
+    rangeBizLabel: 'Total business days',
+    rangeHolLabel: 'Total bank holidays',
+    daysUnit: (n) => `${n.toLocaleString()} day${n === 1 ? '' : 's'}`,
+    calYearLabel: 'Year (CE)',
+    calYearOption: (y) => `${y} (BE ${y + 543})`,
+    calMonthLabel: 'Month',
+    months: MONTHS_EN,
+    calCount: (n) => `${n} holiday${n === 1 ? '' : 's'}`,
+    calEmpty: 'No financial institution holidays in this month.',
+    examplesTitle: 'Complete Code Examples',
+    examplesDesc: 'Copy directly into banking, accounting, or scheduled job workflows.',
+    examples: [
+      {
+        id: 'check',
+        title: 'Check Holidays, Business Days & Day Classification',
+        desc: 'Accepts YYYY-MM-DD strings, Date objects, or timestamps. Use classifyDay to distinguish unknown years outside coveredYears.',
+        code: `import {
+  isHoliday,
+  isBusinessDay,
+  classifyDay,
+  getHoliday,
+  getNextHoliday,
+  coveredYears,
+} from '@krizad/thai-financial-holiday-helper';
+
+isHoliday('2026-01-01');     // true
+isBusinessDay('2026-01-05'); // true
+classifyDay('2026-01-01');   // 'holiday' | 'weekend' | 'business' | 'unknown'
+
+const detail = getHoliday('2026-01-01');
+// { Date: '2026-01-01', HolidayDescription: 'New Year’s Day', ... }
+
+const next = getNextHoliday('2026-01-05');
+console.log(coveredYears);   // frozen sorted list of covered years`,
+      },
+      {
+        id: 'calc',
+        title: 'Add/Subtract Business Days & Range Queries',
+        desc: 'Automatically skips weekends and BOT holidays — ideal for settlement dates, due dates, and SLA tracking.',
+        code: `import {
+  addBusinessDays,
+  getBusinessDaysInRange,
+  getHolidaysInRange,
+} from '@krizad/thai-financial-holiday-helper';
+
+const dueDate = addBusinessDays('2026-04-10', 3);  // skips Songkran & weekend
+const prevBiz = addBusinessDays('2026-01-05', -1); // previous business day
+
+const bizDays = getBusinessDaysInRange('2026-01-01', '2026-01-31');
+const holidays = getHolidaysInRange('2026-01-01', '2026-01-31');`,
+      },
+      {
+        id: 'list',
+        title: 'List Holidays by Year or Month',
+        desc: 'Great for rendering calendars, dropdowns, or syncing internal notification systems.',
+        code: `import { getHolidays } from '@krizad/thai-financial-holiday-helper';
+
+const all = getHolidays();              // all bundled years
+const year2026 = getHolidays(2026);     // only 2026
+const april2026 = getHolidays(2026, 4); // only April 2026`,
+      },
+      {
+        id: 'feed',
+        title: 'Load Live Holiday Feed with Fallback & Cache',
+        desc: 'Stay up to date as soon as BOT announces next year’s holidays without upgrading your npm package version.',
+        code: `import { loadHolidayCalendar } from '@krizad/thai-financial-holiday-helper';
+
+const { calendar, source, checkedAt } = await loadHolidayCalendar({
+  timeoutMs: 5000,
+  // cache: { get: ..., set: ... } (optional durable last-known-good cache)
+});
+
+console.log(source); // 'remote' | 'cache' | 'bundled'
+console.log(checkedAt);
+console.log(calendar.classifyDay('2027-01-01'));
+console.log(calendar.isBusinessDay('2027-01-04'));`,
+      },
+    ],
+  },
+};
+
+const STATUS_BADGE_CLASS: Record<'holiday' | 'weekend' | 'business' | 'unknown', string> = {
+  holiday: 'badge-danger',
+  weekend: 'badge-warning',
+  business: 'badge-success',
+  unknown: 'badge-neutral',
+};
 
 function App() {
-  // ======== Playground State ========
-  const [dateInput, setDateInput] = useState(getTodayStr());
-  // ======== Playground Logic (Calculated on dateInput change) ========
-  const playgroundResult = useMemo(() => {
+  const [lang, setLang] = useDemoLang();
+  const c = COPY[lang];
+
+  const todayStr = useMemo(() => toLocalDateStr(new Date()), []);
+  const latestCoveredYear = coveredYears[coveredYears.length - 1] ?? new Date().getFullYear();
+  const defaultYear = coveredYears.includes(new Date().getFullYear()) ? new Date().getFullYear() : latestCoveredYear;
+  const unknownYear = latestCoveredYear + 2;
+
+  const [activeTab, setActiveTab] = useState<PlaygroundTab>('check');
+  const [dateInput, setDateInput] = useState(todayStr);
+
+  const checkResult = useMemo(() => {
     if (!dateInput) return null;
     try {
-      const isHol = isHoliday(dateInput);
-      const isBiz = isBusinessDay(dateInput);
-      const holiday = getHoliday(dateInput);
-      const nextHoliday = getNextHoliday(dateInput);
-      const d = new Date(dateInput + "T00:00:00");
-      const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-      const daysUntilNext = nextHoliday ? daysDifference(dateInput, nextHoliday.Date) : -1;
-      return { isHol, isBiz, holiday, nextHoliday, daysUntilNext, isWeekend };
-    } catch {
-      return null;
+      const status = classifyDay(dateInput);
+      const hol = isHoliday(dateInput);
+      const biz = isBusinessDay(dateInput);
+      const detail = getHoliday(dateInput);
+      const next = getNextHoliday(dateInput);
+      const daysUntilNext = next ? daysBetween(dateInput, next.Date) : null;
+      return { ok: true as const, status, hol, biz, detail, next, daysUntilNext };
+    } catch (err) {
+      return { ok: false as const, message: err instanceof Error ? err.message : String(err) };
     }
   }, [dateInput]);
 
-  // ======== Calendar State ========
-  const currentYear = new Date().getFullYear();
-  const allHolidays = useMemo(() => getHolidays(), []);
-  const availableYears = useMemo(() => {
-    const years = [...new Set(allHolidays.map((h) => parseInt(h.Date.slice(0, 4))))];
-    return years.sort((a, b) => b - a);
-  }, [allHolidays]);
-  const [calYear, setCalYear] = useState(currentYear);
+  const [calcStart, setCalcStart] = useState(todayStr);
+  const [calcDays, setCalcDays] = useState('5');
+  const [rangeStart, setRangeStart] = useState(`${defaultYear}-01-01`);
+  const [rangeEnd, setRangeEnd] = useState(`${defaultYear}-12-31`);
+
+  const addBizResult = useMemo(() => {
+    const parsedDays = Number(calcDays);
+    if (!calcStart || calcDays.trim() === '' || !Number.isInteger(parsedDays)) return null;
+    try {
+      return toLocalDateStr(addBusinessDays(calcStart, parsedDays));
+    } catch {
+      return null;
+    }
+  }, [calcStart, calcDays]);
+
+  const rangeResult = useMemo(() => {
+    if (!rangeStart || !rangeEnd) return null;
+    try {
+      const bizDays = getBusinessDaysInRange(rangeStart, rangeEnd);
+      const holidays = getHolidaysInRange(rangeStart, rangeEnd);
+      return { businessDays: bizDays.length, holidays: holidays.length };
+    } catch {
+      return null;
+    }
+  }, [rangeStart, rangeEnd]);
+
+  const [calYear, setCalYear] = useState(defaultYear);
   const [calMonth, setCalMonth] = useState(0);
 
-  const filteredHolidays = useMemo(() => {
-    if (calMonth === 0) return getHolidays(calYear);
-    return getHolidays(calYear, calMonth);
-  }, [calYear, calMonth]);
+  const calendarList = useMemo(
+    () => (calMonth === 0 ? getHolidays(calYear) : getHolidays(calYear, calMonth)),
+    [calYear, calMonth],
+  );
 
-  // ======== Business Day Calculator State ========
-  const [bizStartDate, setBizStartDate] = useState(getTodayStr());
-  const [bizDays, setBizDays] = useState("5");
-  const [bizResult, setBizResult] = useState<string | null>(null);
-
-  const [rangeStart, setRangeStart] = useState(`${currentYear}-01-01`);
-  const [rangeEnd, setRangeEnd] = useState(`${currentYear}-12-31`);
-  const [rangeResult, setRangeResult] = useState<{
-    businessDays: number;
-    holidays: number;
-  } | null>(null);
-
-
-  // ======== Business Day Handlers ========
-  const handleCalcBusinessDays = () => {
-    try {
-      const result = addBusinessDays(bizStartDate, parseInt(bizDays));
-      const yyyy = result.getFullYear();
-      const mm = String(result.getMonth() + 1).padStart(2, "0");
-      const dd = String(result.getDate()).padStart(2, "0");
-      setBizResult(`${yyyy}-${mm}-${dd}`);
-    } catch {
-      setBizResult(null);
-    }
-  };
-
-  const handleCalcRange = () => {
-    try {
-      const biz = getBusinessDaysInRange(rangeStart, rangeEnd);
-      const hol = getHolidaysInRange(rangeStart, rangeEnd);
-      setRangeResult({ businessDays: biz.length, holidays: hol.length });
-    } catch {
-      setRangeResult(null);
-    }
-  };
+  const yearsDesc = useMemo(() => [...coveredYears].sort((a, b) => b - a), []);
+  const weekendPreset = useMemo(() => findNextWeekend(defaultYear), [defaultYear]);
 
   return (
-    <div className="app-container">
-      {/* ======== Header ======== */}
-      <header>
-        <h1>Thai Financial Holiday</h1>
-        <p className="subtitle">ข้อมูลวันหยุดทางการเงินของสถาบันการเงินไทย (ธปท.) พร้อมฟังก์ชันตรวจสอบ ค้นหา และคำนวณวันทำการ</p>
-        <div className="badge-row">
-          <img src="https://img.shields.io/npm/v/@krizad/thai-financial-holiday-helper.svg?style=flat-square&color=f59e0b" alt="npm version" />
-          <img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="license" />
+    <DemoLayout
+      activePackage="thai-holiday"
+      packageName="@krizad/thai-financial-holiday-helper"
+      title={c.title}
+      subtitle={c.subtitle(coveredYears[0], latestCoveredYear)}
+      githubUrl="https://github.com/krizad/thai-financial-holiday-helper-package"
+      useCases={c.useCases}
+      lang={lang}
+      onLangChange={setLang}
+    >
+      <section className="section" id="playground">
+        <div className="section-header">
+          <h2 className="section-title">{c.playgroundTitle}</h2>
+          <p className="section-desc">{c.playgroundDesc}</p>
         </div>
-      </header>
 
-      <main>
-        {/* ======== 1. Interactive Playground ======== */}
-        <section className="glass-panel" id="playground">
-          <h2 className="section-title">
-            <span>🔍</span> ตรวจสอบวันหยุด
-          </h2>
-          <p className="section-desc">กรอกวันที่เพื่อตรวจสอบว่าเป็นวันหยุดสถาบันการเงิน วันทำการ หรือวันหยุดสุดสัปดาห์</p>
-
-          <div className="input-group">
-            <input id="date-input" type="date" className="input-field" value={dateInput} onChange={(e) => setDateInput(e.target.value)} />
-            <button className="btn btn-secondary" onClick={() => setDateInput(getTodayStr())}>
-              📅 วันนี้
+        <div className="card">
+          <div className="tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'check'}
+              className={`tab-btn ${activeTab === 'check' ? 'active' : ''}`}
+              onClick={() => setActiveTab('check')}
+            >
+              {c.tabCheck}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'calc'}
+              className={`tab-btn ${activeTab === 'calc' ? 'active' : ''}`}
+              onClick={() => setActiveTab('calc')}
+            >
+              {c.tabCalc}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'calendar'}
+              className={`tab-btn ${activeTab === 'calendar' ? 'active' : ''}`}
+              onClick={() => setActiveTab('calendar')}
+            >
+              {c.tabCalendar}
             </button>
           </div>
 
-          {playgroundResult && (
-            <>
-              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "1rem" }}>
-                {playgroundResult.isHol ? <div className="status-badge status-holiday">🏖️ วันหยุดสถาบันการเงิน</div> : playgroundResult.isWeekend ? <div className="status-badge status-weekend">📆 วันหยุดสุดสัปดาห์</div> : <div className="status-badge status-business">💼 วันทำการ</div>}
-                {playgroundResult.isBiz ? <div className="status-badge status-business">✓ Business Day</div> : <div className="status-badge status-holiday">✗ Not Business Day</div>}
+          {activeTab === 'check' && (
+            <div>
+              <div className="form-grid-2" style={{ alignItems: 'end' }}>
+                <div className="field-group">
+                  <label htmlFor="holiday-date-input" className="field-label">
+                    {c.dateLabel}
+                  </label>
+                  <input
+                    id="holiday-date-input"
+                    type="date"
+                    className="input mono"
+                    value={dateInput}
+                    onChange={(e) => setDateInput(e.target.value)}
+                  />
+                </div>
+                <div className="output-box">
+                  <div className="output-label">{c.coveredLabel}</div>
+                  <div className="output-value">{coveredYears.join(', ')}</div>
+                </div>
               </div>
 
-              {playgroundResult.holiday && (
-                <div className="holiday-detail">
-                  <div className="holiday-detail-title">{playgroundResult.holiday.HolidayDescriptionThai}</div>
-                  <div className="holiday-detail-sub">{playgroundResult.holiday.HolidayDescription}</div>
-                  <div className="holiday-detail-sub" style={{ marginTop: "0.5rem" }}>
-                    {playgroundResult.holiday.HolidayWeekDayThai} ({playgroundResult.holiday.HolidayWeekDay}) · {formatDateThai(playgroundResult.holiday.Date)}
-                  </div>
+              <div className="chips">
+                <span className="chips-label">{c.tryDates}</span>
+                <button type="button" className="chip" onClick={() => setDateInput(todayStr)}>
+                  {c.presetToday}
+                </button>
+                <button type="button" className="chip" onClick={() => setDateInput(`${defaultYear}-01-01`)}>
+                  {c.presetNewYear}
+                </button>
+                <button type="button" className="chip" onClick={() => setDateInput(`${defaultYear}-04-13`)}>
+                  {c.presetSongkran}
+                </button>
+                <button type="button" className="chip" onClick={() => setDateInput(weekendPreset)}>
+                  {c.presetWeekend}
+                </button>
+                <button type="button" className="chip" onClick={() => setDateInput(`${unknownYear}-01-04`)}>
+                  {c.presetUnknown}
+                </button>
+              </div>
+
+              {checkResult && !checkResult.ok && (
+                <div className="output-box mt-2">
+                  <div className="output-value error">{checkResult.message}</div>
                 </div>
               )}
 
-              {playgroundResult.nextHoliday && (
-                <div className="countdown-row">
-                  <div>
-                    <div className="countdown-number">{playgroundResult.daysUntilNext}</div>
-                    <div className="countdown-label">วัน</div>
+              {checkResult && checkResult.ok && (
+                <>
+                  <div className="badge-row mt-2">
+                    <span className={`badge ${STATUS_BADGE_CLASS[checkResult.status]}`}>
+                      classifyDay: {c.statusLabels[checkResult.status]}
+                    </span>
+                    <span className={`badge ${checkResult.hol ? 'badge-danger' : 'badge-neutral'}`}>
+                      isHoliday: {String(checkResult.hol)}
+                    </span>
+                    <span className={`badge ${checkResult.biz ? 'badge-success' : 'badge-neutral'}`}>
+                      isBusinessDay: {String(checkResult.biz)}
+                    </span>
                   </div>
-                  <div>
-                    <div className="countdown-label">วันหยุดถัดไป</div>
-                    <div className="countdown-name">{playgroundResult.nextHoliday.HolidayDescriptionThai}</div>
-                    <div className="countdown-label">
-                      {playgroundResult.nextHoliday.Date} · {playgroundResult.nextHoliday.HolidayWeekDayThai}
+
+                  <div className="output-grid mt-3">
+                    <div className="output-box">
+                      <div className="output-label">{c.detailLabel}</div>
+                      {checkResult.detail ? (
+                        <>
+                          <div className="output-value plain">
+                            {lang === 'en' ? checkResult.detail.HolidayDescription : checkResult.detail.HolidayDescriptionThai}
+                          </div>
+                          <div className="result-item-sub">
+                            {lang === 'en' ? checkResult.detail.HolidayDescriptionThai : checkResult.detail.HolidayDescription} ·{' '}
+                            {lang === 'en' ? checkResult.detail.HolidayWeekDay : checkResult.detail.HolidayWeekDayThai} (
+                            {formatDisplayDate(checkResult.detail.Date, lang)})
+                          </div>
+                        </>
+                      ) : (
+                        <div className="output-value plain muted">{c.detailNull}</div>
+                      )}
+                    </div>
+
+                    <div className="output-box">
+                      <div className="output-label">{c.nextLabel}</div>
+                      {checkResult.next ? (
+                        <>
+                          <div className="output-value plain">
+                            {lang === 'en' ? checkResult.next.HolidayDescription : checkResult.next.HolidayDescriptionThai}
+                          </div>
+                          <div className="result-item-sub">
+                            <span className="mono">{checkResult.next.Date}</span> · {formatDisplayDate(checkResult.next.Date, lang)} (
+                            {checkResult.daysUntilNext !== null ? c.inDays(checkResult.daysUntilNext) : ''})
+                          </div>
+                        </>
+                      ) : (
+                        <div className="output-value plain muted">{c.nextNull}</div>
+                      )}
                     </div>
                   </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'calc' && (
+            <div>
+              <h3 className="example-title mb-1">{c.calcTitle}</h3>
+              <p className="example-desc">{c.calcDesc}</p>
+
+              <div className="form-grid-3" style={{ alignItems: 'end' }}>
+                <div className="field-group">
+                  <label htmlFor="calc-start" className="field-label">
+                    {c.calcStartLabel}
+                  </label>
+                  <input
+                    id="calc-start"
+                    type="date"
+                    className="input mono"
+                    value={calcStart}
+                    onChange={(e) => setCalcStart(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label htmlFor="calc-days" className="field-label">
+                    {c.calcDaysLabel}
+                  </label>
+                  <input
+                    id="calc-days"
+                    type="number"
+                    step={1}
+                    className="input mono"
+                    value={calcDays}
+                    onChange={(e) => setCalcDays(e.target.value)}
+                  />
+                </div>
+                <div className="output-box">
+                  <div className="output-label">{c.calcResultLabel}</div>
+                  <div className={`output-value ${!addBizResult ? 'muted' : 'success'}`}>
+                    {addBizResult ? `${addBizResult} (${formatDisplayDate(addBizResult, lang)})` : c.calcInvalid}
+                  </div>
+                </div>
+              </div>
+
+              <div className="chips">
+                <span className="chips-label">{c.quickPick}</span>
+                {[-5, -1, 1, 3, 5, 10].map((n) => (
+                  <button key={n} type="button" className="chip mono" onClick={() => setCalcDays(String(n))}>
+                    {c.daySuffix(n)}
+                  </button>
+                ))}
+              </div>
+
+              <hr className="divider" />
+
+              <h3 className="example-title mb-1">{c.rangeTitle}</h3>
+              <p className="example-desc">{c.rangeDesc}</p>
+
+              <div className="form-grid-2">
+                <div className="field-group">
+                  <label htmlFor="range-start" className="field-label">
+                    {c.rangeStartLabel}
+                  </label>
+                  <input
+                    id="range-start"
+                    type="date"
+                    className="input mono"
+                    value={rangeStart}
+                    onChange={(e) => setRangeStart(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label htmlFor="range-end" className="field-label">
+                    {c.rangeEndLabel}
+                  </label>
+                  <input
+                    id="range-end"
+                    type="date"
+                    className="input mono"
+                    value={rangeEnd}
+                    onChange={(e) => setRangeEnd(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {rangeResult && (
+                <div className="output-grid mt-2">
+                  <div className="output-box">
+                    <div className="output-label">{c.rangeBizLabel}</div>
+                    <div className="output-value success">{c.daysUnit(rangeResult.businessDays)}</div>
+                  </div>
+                  <div className="output-box">
+                    <div className="output-label">{c.rangeHolLabel}</div>
+                    <div className="output-value">{c.daysUnit(rangeResult.holidays)}</div>
+                  </div>
                 </div>
               )}
-            </>
+            </div>
           )}
-        </section>
 
-        {/* ======== 2. Holiday Calendar ======== */}
-        <section className="glass-panel" id="calendar">
-          <h2 className="section-title">
-            <span>📅</span> ปฏิทินวันหยุด
-          </h2>
-          <p className="section-desc">ดูรายการวันหยุดทั้งหมด กรองตามปีและเดือนที่ต้องการ</p>
-
-          <div className="input-group">
-            <select id="year-select" className="select-field" value={calYear} onChange={(e) => setCalYear(Number(e.target.value))}>
-              {availableYears.map((y) => (
-                <option key={y} value={y}>
-                  ปี {y} ({y + 543})
-                </option>
-              ))}
-            </select>
-            <select id="month-select" className="select-field" value={calMonth} onChange={(e) => setCalMonth(Number(e.target.value))}>
-              {MONTHS.map((m, i) => (
-                <option key={i} value={i}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="holiday-table-wrapper">
-            <table className="holiday-table">
-              <thead>
-                <tr>
-                  <th>วันที่</th>
-                  <th>วัน</th>
-                  <th>ชื่อวันหยุด</th>
-                  <th>Holiday Name</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredHolidays.length > 0 ? (
-                  filteredHolidays.map((h) => (
-                    <tr key={h.Date}>
-                      <td style={{ whiteSpace: "nowrap" }}>{formatDateThai(h.Date)}</td>
-                      <td>
-                        <span className="day-badge">{h.HolidayWeekDayThai}</span>
-                      </td>
-                      <td>{h.HolidayDescriptionThai.replace(/\r\n/g, " ")}</td>
-                      <td style={{ color: "var(--text-muted)" }}>{h.HolidayDescription.replace(/\r\n/g, " ")}</td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={4} style={{ textAlign: "center", color: "var(--text-muted)", padding: "2rem" }}>
-                      ไม่พบข้อมูลวันหยุดสำหรับช่วงเวลาที่เลือก
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="table-count">
-            📊 พบ <strong>{filteredHolidays.length}</strong> วันหยุด
-            {calMonth > 0 && ` ในเดือน${MONTHS[calMonth]}`} ปี {calYear}
-          </div>
-        </section>
-
-        {/* ======== 3. Business Day Calculator ======== */}
-        <section className="glass-panel" id="calculator">
-          <h2 className="section-title">
-            <span>📆</span> คำนวณวันทำการ
-          </h2>
-          <p className="section-desc">บวก/ลบวันทำการ (ข้ามเสาร์-อาทิตย์ และวันหยุด ธปท.) หรือนับจำนวนวันทำการในช่วงเวลา</p>
-
-          {/* addBusinessDays */}
-          <div style={{ marginBottom: "2rem" }}>
-            <h3 style={{ fontSize: "1rem", fontWeight: 600, marginBottom: "1rem", color: "var(--text-muted)" }}>บวก/ลบวันทำการ (addBusinessDays)</h3>
-            <div className="input-group">
-              <input id="biz-start-date" type="date" className="input-field" value={bizStartDate} onChange={(e) => setBizStartDate(e.target.value)} />
-              <input id="biz-days" type="number" className="input-field" style={{ maxWidth: "140px" }} value={bizDays} onChange={(e) => setBizDays(e.target.value)} placeholder="จำนวนวัน" />
-              <button className="btn" onClick={handleCalcBusinessDays}>
-                ⚡ คำนวณ
-              </button>
-            </div>
-            {bizResult && (
-              <div className="result-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-                <div className="result-card">
-                  <div className="result-label">วันที่เริ่มต้น</div>
-                  <div className="result-value">{formatDateThai(bizStartDate)}</div>
+          {activeTab === 'calendar' && (
+            <div>
+              <div className="form-grid-2">
+                <div className="field-group">
+                  <label htmlFor="cal-year" className="field-label">
+                    {c.calYearLabel}
+                  </label>
+                  <select id="cal-year" className="select" value={calYear} onChange={(e) => setCalYear(Number(e.target.value))}>
+                    {yearsDesc.map((y) => (
+                      <option key={y} value={y}>
+                        {c.calYearOption(y)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <div className="result-card">
-                  <div className="result-label">จำนวนวันทำการ</div>
-                  <div className="result-value accent">{parseInt(bizDays) >= 0 ? `+${bizDays}` : bizDays} วัน</div>
-                </div>
-                <div className="result-card">
-                  <div className="result-label">ผลลัพธ์</div>
-                  <div className="result-value business">{formatDateThai(bizResult)}</div>
+
+                <div className="field-group">
+                  <label htmlFor="cal-month" className="field-label">
+                    {c.calMonthLabel}
+                  </label>
+                  <select id="cal-month" className="select" value={calMonth} onChange={(e) => setCalMonth(Number(e.target.value))}>
+                    {c.months.map((m, idx) => (
+                      <option key={m} value={idx}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-            )}
-          </div>
 
-          {/* getBusinessDaysInRange + getHolidaysInRange */}
-          <div>
-            <h3 style={{ fontSize: "1rem", fontWeight: 600, marginBottom: "1rem", color: "var(--text-muted)" }}>นับวันทำการในช่วงเวลา (getBusinessDaysInRange)</h3>
-            <div className="input-group">
-              <input id="range-start" type="date" className="input-field" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} />
-              <input id="range-end" type="date" className="input-field" value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} />
-              <button className="btn" onClick={handleCalcRange}>
-                ⚡ คำนวณ
-              </button>
-            </div>
-            {rangeResult && (
-              <div className="result-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-                <div className="result-card">
-                  <div className="result-label">วันทำการ</div>
-                  <div className="result-value business">{rangeResult.businessDays} วัน</div>
-                </div>
-                <div className="result-card">
-                  <div className="result-label">วันหยุด ธปท.</div>
-                  <div className="result-value holiday">{rangeResult.holidays} วัน</div>
-                </div>
+              <div className="badge-row mt-2">
+                <span className="badge badge-info">{c.calCount(calendarList.length)}</span>
               </div>
-            )}
-          </div>
-        </section>
 
-        {/* ======== 4. API Documentation ======== */}
-        <section className="glass-panel" id="doc-isholiday">
-          <h2 className="section-title">
-            <span>🛡️</span> isHoliday / getHoliday
-          </h2>
-          <p className="section-desc">ตรวจสอบว่าวันที่กำหนดเป็นวันหยุดสถาบันการเงินหรือไม่ รองรับ Date, string (YYYY-MM-DD) และ timestamp</p>
-          <div className="code-block">
-            <CodeBlock code={`import { isHoliday, getHoliday } from '@krizad/thai-financial-holiday-helper';
-
-// ตรวจสอบวันหยุด
-isHoliday('2026-01-01');     // true  (วันขึ้นปีใหม่)
-isHoliday('2026-01-05');     // false (วันทำงานปกติ)
-isHoliday(new Date());       // ตรวจสอบจาก Date Object
-
-// ดึงรายละเอียดวันหยุด
-const holiday = getHoliday('2026-01-01');
-// { HolidayDescriptionThai: "วันขึ้นปีใหม่", ... }
-
-getHoliday('2026-01-05');    // null (ไม่ใช่วันหยุด)`} />
-          </div>
-        </section>
-
-        <section className="glass-panel" id="doc-getholidays">
-          <h2 className="section-title">
-            <span>📋</span> getHolidays
-          </h2>
-          <p className="section-desc">ดึงรายการวันหยุดทั้งหมด หรือกรองเฉพาะปี/เดือนที่ต้องการ</p>
-          <div className="code-block">
-            <CodeBlock code={`import { getHolidays } from '@krizad/thai-financial-holiday-helper';
-
-// ดึงวันหยุดทั้งหมด (5 ปีย้อนหลัง)
-const all = getHolidays();
-
-// ดึงเฉพาะปี 2026
-const y2026 = getHolidays(2026);
-
-// ดึงเฉพาะปี 2026 เดือน ม.ค.
-const jan2026 = getHolidays(2026, 1);
-// [{ Date: "2026-01-01", HolidayDescriptionThai: "วันขึ้นปีใหม่", ... }]`} />
-          </div>
-        </section>
-
-        <section className="glass-panel" id="doc-nextholiday">
-          <h2 className="section-title">
-            <span>⏭️</span> getNextHoliday
-          </h2>
-          <p className="section-desc">หาวันหยุดถัดไปนับจากวันที่กำหนด (ถ้าไม่ระบุ ใช้วันปัจจุบัน)</p>
-          <div className="code-block">
-            <CodeBlock code={`import { getNextHoliday } from '@krizad/thai-financial-holiday-helper';
-
-const next = getNextHoliday('2025-12-31');
-// { Date: "2026-01-01", HolidayDescriptionThai: "วันขึ้นปีใหม่", ... }
-
-// ใช้วันปัจจุบัน
-const upcoming = getNextHoliday();`} />
-          </div>
-        </section>
-
-        <section className="glass-panel" id="doc-range">
-          <h2 className="section-title">
-            <span>📆</span> getHolidaysInRange
-          </h2>
-          <p className="section-desc">ดึงรายการวันหยุดระหว่างช่วงวันที่เริ่มต้นและสิ้นสุด (Inclusive)</p>
-          <div className="code-block">
-            <CodeBlock code={`import { getHolidaysInRange } from '@krizad/thai-financial-holiday-helper';
-
-const holidays = getHolidaysInRange('2026-01-01', '2026-01-05');
-// [
-//   { Date: "2026-01-01", HolidayDescriptionThai: "วันขึ้นปีใหม่" },
-//   { Date: "2026-01-02", HolidayDescriptionThai: "วันหยุดทำการเพิ่มเป็นกรณีพิเศษ" }
-// ]`} />
-          </div>
-        </section>
-
-        <section className="glass-panel" id="doc-businessdays">
-          <h2 className="section-title">
-            <span>💼</span> Business Days
-          </h2>
-          <p className="section-desc">ฟังก์ชันตรวจสอบและคำนวณวันทำการสถาบันการเงิน (ข้ามเสาร์-อาทิตย์ และวันหยุด ธปท.)</p>
-          <div className="code-block">
-            <CodeBlock code={`import {
-  isBusinessDay,
-  addBusinessDays,
-  getBusinessDaysInRange
-} from '@krizad/thai-financial-holiday-helper';
-
-// ตรวจสอบวันทำการ
-isBusinessDay('2026-01-01');  // false (วันหยุดปีใหม่)
-isBusinessDay('2026-01-03');  // false (วันเสาร์)
-isBusinessDay('2026-01-05');  // true  (วันจันทร์)
-
-// บวก/ลบวันทำการ
-const next = addBusinessDays('2025-12-31', 1);
-// Date: 2026-01-05 (ข้ามวันหยุดปีใหม่ + สุดสัปดาห์)
-
-// นับวันทำการในช่วง
-const days = getBusinessDaysInRange('2026-01-01', '2026-01-06');
-// [Date(2026-01-05), Date(2026-01-06)]`} />
-          </div>
-        </section>
-
-        <section className="glass-panel" id="doc-types">
-          <h2 className="section-title">
-            <span>📐</span> TypeScript Interface
-          </h2>
-          <p className="section-desc">Type definitions ที่มากับแพ็กเกจ</p>
-          <div className="code-block">
-            <CodeBlock code={`interface BOTHoliday {
-  HolidayWeekDay: string;       // "Monday", "Tuesday", ...
-  HolidayWeekDayThai: string;   // "วันจันทร์", "วันอังคาร", ...
-  Date: string;                  // "YYYY-MM-DD"
-  DateThai: string;              // "DD/MM/YYYY" (พ.ศ.)
-  HolidayDescription: string;   // English description
-  HolidayDescriptionThai: string; // Thai description
-}
-
-type DateInput = string | Date | number;`} />
-          </div>
-        </section>
-
-        <section className="glass-panel" id="doc-install">
-          <h2 className="section-title">
-            <span>📦</span> การติดตั้ง
-          </h2>
-          <div className="code-snippet">
-            <pre>{`# npm
-npm install @krizad/thai-financial-holiday-helper
-
-# pnpm
-pnpm add @krizad/thai-financial-holiday-helper
-
-# yarn
-yarn add @krizad/thai-financial-holiday-helper`}</pre>
-          </div>
-
-          <div className="result-grid" style={{ marginTop: "1.5rem" }}>
-            <div className="result-card">
-              <div className="result-label">ข้อมูลครอบคลุม</div>
-              <div className="result-value accent">
-                {availableYears.length} ปี ({availableYears[availableYears.length - 1]}-{availableYears[0]})
-              </div>
+              {calendarList.length === 0 ? (
+                <div className="empty-state">{c.calEmpty}</div>
+              ) : (
+                <div className="result-list">
+                  {calendarList.map((h) => (
+                    <div key={h.Date} className="result-item">
+                      <div>
+                        <div className="result-item-title">
+                          {lang === 'en' ? h.HolidayDescription : h.HolidayDescriptionThai}
+                        </div>
+                        <div className="result-item-sub">
+                          {lang === 'en' ? h.HolidayDescriptionThai : h.HolidayDescription} ·{' '}
+                          {lang === 'en' ? h.HolidayWeekDay : `วัน${h.HolidayWeekDayThai}`}
+                        </div>
+                      </div>
+                      <span className="badge badge-neutral mono">{formatDisplayDate(h.Date, lang)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="result-card">
-              <div className="result-label">วันหยุดทั้งหมด</div>
-              <div className="result-value accent">{allHolidays.length} วัน</div>
-            </div>
-            <div className="result-card">
-              <div className="result-label">อัปเดตอัตโนมัติ</div>
-              <div className="result-value business">ทุกวันที่ 1 ของเดือน</div>
-            </div>
-            <div className="result-card">
-              <div className="result-label">แหล่งข้อมูล</div>
-              <div className="result-value info">ธนาคารแห่งประเทศไทย</div>
-            </div>
-          </div>
-        </section>
-      </main>
+          )}
+        </div>
+      </section>
 
-      {/* ======== Footer ======== */}
-      <footer>
-        <p>
-          Built with ❤️ by{" "}
-          <a href="https://github.com/KriZad" target="_blank" rel="noopener noreferrer">
-            KriZad
-          </a>
-          {" · "}
-          <a href="https://github.com/krizad/thai-financial-holiday-helper-package" target="_blank" rel="noopener noreferrer">
-            GitHub
-          </a>
-          {" · "}
-          <a href="https://www.npmjs.com/package/@krizad/thai-financial-holiday-helper" target="_blank" rel="noopener noreferrer">
-            npm
-          </a>
-        </p>
-      </footer>
-    </div>
+      <section className="section" id="examples">
+        <div className="section-header">
+          <h2 className="section-title">{c.examplesTitle}</h2>
+          <p className="section-desc">{c.examplesDesc}</p>
+        </div>
+
+        <div className="examples-grid">
+          {c.examples.map((ex) => (
+            <div key={ex.id} className="example-card">
+              <h3 className="example-title">{ex.title}</h3>
+              <p className="example-desc">{ex.desc}</p>
+              <CodeBlock title="example.ts" code={ex.code} lang={lang} />
+            </div>
+          ))}
+        </div>
+      </section>
+    </DemoLayout>
   );
 }
 

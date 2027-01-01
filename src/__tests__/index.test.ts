@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isHoliday, getHolidays, getNextHoliday, getHolidaysInRange, rawHolidays, getHoliday, isBusinessDay, addBusinessDays, getBusinessDaysInRange } from '../index';
+import { isHoliday, getHolidays, getNextHoliday, getHolidaysInRange, rawHolidays, getHoliday, isBusinessDay, addBusinessDays, getBusinessDaysInRange, coveredYears, classifyDay } from '../index';
 
 describe('Thai Financial Holiday API', () => {
   it('should verify rawHolidays has data', () => {
@@ -174,6 +174,37 @@ describe('Thai Financial Holiday API', () => {
 
     it('should return empty list if range is backwards', () => {
       expect(getBusinessDaysInRange('2026-01-06', '2026-01-01').length).toBe(0);
+    });
+  });
+
+  describe('coveredYears and classifyDay', () => {
+    it('should expose frozen sorted coveredYears', () => {
+      expect(coveredYears.length).toBeGreaterThan(0);
+      expect(Object.isFrozen(coveredYears)).toBe(true);
+      expect(coveredYears).toContain(2026);
+    });
+
+    it('should classify holiday, weekend, business, and unknown dates', () => {
+      expect(classifyDay('2026-01-01')).toBe('holiday');
+      expect(classifyDay('2026-01-03')).toBe('weekend');
+      expect(classifyDay('2026-01-05')).toBe('business');
+      const uncoveredYear = Math.max(...coveredYears) + 5;
+      let weekday = '';
+      for (let d = 1; d <= 7; d++) {
+        const dt = new Date(uncoveredYear, 0, d, 12, 0, 0);
+        if (dt.getDay() >= 1 && dt.getDay() <= 5) {
+          weekday = `${uncoveredYear}-01-0${d}`;
+          break;
+        }
+      }
+      expect(classifyDay(weekday)).toBe('unknown');
+    });
+
+    it('should reject invalid calendar dates like 2026-02-30 across lookup functions', () => {
+      expect(() => isHoliday('2026-02-30')).toThrow(TypeError);
+      expect(() => getHoliday('2026-02-30')).toThrow(TypeError);
+      expect(() => isBusinessDay('2026-02-30')).toThrow(TypeError);
+      expect(() => classifyDay('2026-02-30')).toThrow(TypeError);
     });
   });
 });

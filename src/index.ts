@@ -20,6 +20,8 @@ export const {
   getNextHoliday,
   getHolidaysInRange,
   getBusinessDaysInRange,
+  coveredYears,
+  classifyDay,
 } = bundled;
 
 export const rawHolidays: BOTHoliday[] = holidaysData;

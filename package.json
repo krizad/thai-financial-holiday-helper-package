@@ -1,6 +1,6 @@
 {
   "name": "@krizad/thai-financial-holiday-helper",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Thai Financial Institution Holidays synced from Bank of Thailand API",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -26,8 +26,9 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "sync": "ts-node scripts/sync.ts",
-    "prepublishOnly": "npm test && npm run build",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
     "demo:dev": "npm --prefix demo run dev",
     "demo:build": "npm run build && npm --prefix demo run build"
   },

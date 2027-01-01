@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isHoliday, loadHolidayCalendar } from '../index';
+import { coveredYears, isHoliday, loadHolidayCalendar } from '../index';
 import type { HolidayFeed } from '../feed';
 import { bangkokYear, mergeHolidayYears } from '../../scripts/sync-data';
 import type { BOTHoliday } from '../types';
@@ -8,10 +8,28 @@ const row = (Date: string): BOTHoliday => ({
   Date, DateThai: '01/01/2570', HolidayWeekDay: 'Friday', HolidayWeekDayThai: 'ศุกร์',
   HolidayDescription: 'Test holiday', HolidayDescriptionThai: 'วันหยุดทดสอบ',
 });
+
+function findDayInYear(year: number, predicate: (dayOfWeek: number) => boolean, skipDate?: string): string {
+  for (let day = 1; day <= 14; day++) {
+    const dateStr = `${year}-01-${String(day).padStart(2, '0')}`;
+    if (dateStr === skipDate) continue;
+    const dow = new Date(year, 0, day, 12, 0, 0).getDay();
+    if (predicate(dow)) return dateStr;
+  }
+  throw new Error(`Could not find matching day in ${year}`);
+}
+
+const futureYear = Math.max(...coveredYears) + 2;
+const futureHolidayDate = findDayInYear(futureYear, dow => dow >= 1 && dow <= 5);
+const futureBusinessDate = findDayInYear(futureYear, dow => dow >= 1 && dow <= 5, futureHolidayDate);
+const uncoveredYear = futureYear + 1;
+const uncoveredWeekday = findDayInYear(uncoveredYear, dow => dow >= 1 && dow <= 5);
+const uncoveredWeekend = findDayInYear(uncoveredYear, dow => dow === 0 || dow === 6);
+
 const feed: HolidayFeed = {
   schemaVersion: 1,
   checkedAt: '2026-12-14T03:00:00.000Z',
-  holidays: [row('2027-01-01')],
+  holidays: [row(futureHolidayDate)],
 };
 const reply = (body: unknown) => vi.fn(async () => Response.json(body));
 
@@ -21,12 +39,12 @@ describe('live holiday feed', () => {
     const set = vi.fn(async () => {});
     const loaded = await loadHolidayCalendar({ fetch, cache: { get: async () => undefined, set } });
     expect(loaded.source).toBe('remote');
-    expect(loaded.calendar.classifyDay('2027-01-01')).toBe('holiday');
-    expect(loaded.calendar.classifyDay('2027-01-04')).toBe('business');
-    expect(loaded.calendar.classifyDay('2028-01-03')).toBe('unknown');
-    expect(loaded.calendar.classifyDay('2028-01-02')).toBe('weekend');
-    expect(loaded.calendar.isBusinessDay('2027-01-01')).toBe(false);
-    expect(isHoliday('2027-01-01')).toBe(false);
+    expect(loaded.calendar.classifyDay(futureHolidayDate)).toBe('holiday');
+    expect(loaded.calendar.classifyDay(futureBusinessDate)).toBe('business');
+    expect(loaded.calendar.classifyDay(uncoveredWeekday)).toBe('unknown');
+    expect(loaded.calendar.classifyDay(uncoveredWeekend)).toBe('weekend');
+    expect(loaded.calendar.isBusinessDay(futureHolidayDate)).toBe(false);
+    expect(isHoliday(futureHolidayDate)).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(set).toHaveBeenCalledWith(feed);
   });
@@ -42,12 +60,12 @@ describe('live holiday feed', () => {
   it('falls back to cache on bad schema, duplicate rows, or invalid dates', async () => {
     for (const bad of [
       { ...feed, schemaVersion: 2 },
-      { ...feed, holidays: [row('2027-01-01'), row('2027-01-01')] },
+      { ...feed, holidays: [row(futureHolidayDate), row(futureHolidayDate)] },
       { ...feed, holidays: [row('2027-02-30')] },
     ]) {
       const loaded = await loadHolidayCalendar({ fetch: reply(bad), cache: { get: async () => feed, set: async () => {} } });
       expect(loaded.source).toBe('cache');
-      expect(loaded.calendar.isHoliday('2027-01-01')).toBe(true);
+      expect(loaded.calendar.isHoliday(futureHolidayDate)).toBe(true);
     }
   });
   it('uses the bundled fallback when network and cache fail', async () => {

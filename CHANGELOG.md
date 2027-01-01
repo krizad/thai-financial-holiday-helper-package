@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.4] - 2027-01-01
+
+### Added
+
+- Re-exported `coveredYears` and `classifyDay` from the package root entrypoint (`src/index.ts`)
+- Added `typecheck` script and included it in `prepublishOnly`
+
+### Fixed
+
+- `normalizeDate()` now validates `YYYY-MM-DD` strings against calendar rollover (e.g. rejecting `'2026-02-30'` with `TypeError`) across all lookup functions
+- Fixed `src/__tests__/feed.test.ts` to derive future test dates dynamically from `coveredYears`
+
+### Changed
+
+- Replaced linear `holidays.find()` in `getHoliday()` with an O(1) `Map` lookup shared with `isHoliday()`
+- Redesigned demo site with unified KriZad Thai Helpers theme, Light/Dark mode, and bilingual TH/EN switcher
+
 ## 1.0.0 - 2025-06-18
 
 ### Added

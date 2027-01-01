@@ -156,11 +156,16 @@ console.log(isBusinessDay('2026-01-05')); // true (วันจันทร์ -
 const nextBusinessDay = addBusinessDays('2025-12-31', 1);
 console.log(nextBusinessDay); // Date Object (2026-01-05)
 
-// 6.3 ดึงรายการวันทำการทั้งหมดในช่วงเวลา (getBusinessDaysInRange)
+// 6.3 ดึงรายการวันหยุด/วันทำการในช่วงเวลา (getBusinessDaysInRange)
 // ดึงรายการวันทำการระหว่าง 1 ม.ค. ถึง 6 ม.ค. 2026 (จะได้แค่วันจันทร์ที่ 5 และอังคารที่ 6)
 const businessDays = getBusinessDaysInRange('2026-01-01', '2026-01-06');
 console.log(businessDays.map(d => d.toISOString().split('T')[0])); 
 // Output: [ '2026-01-05', '2026-01-06' ]
+
+// 6.4 ตรวจสอบสถานะวันและช่วงปีที่มีข้อมูล (classifyDay, coveredYears)
+import { classifyDay, coveredYears } from '@krizad/thai-financial-holiday-helper';
+console.log(classifyDay('2026-01-01')); // 'holiday' | 'weekend' | 'business' | 'unknown'
+console.log(coveredYears);              // เช่น [2022, 2023, 2024, 2025, 2026, 2027]
 ```
 
 ---

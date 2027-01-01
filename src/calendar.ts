@@ -29,32 +29,37 @@ function getLocalDateObject(date: DateInput): Date {
   return d;
 }
 
-/**
- * Normalizes an input date (Date object, timestamp, or string) to a "YYYY-MM-DD" local date string.
- */
-function normalizeDate(date: DateInput): string {
-  if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return date;
-  }
-  const d = getLocalDateObject(date);
+function formatLocalDate(d: Date): string {
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
 }
 
+/**
+ * Normalizes an input date (Date object, timestamp, or string) to a "YYYY-MM-DD" local date string.
+ * Validates that YYYY-MM-DD strings represent real calendar dates (rejecting e.g. 2026-02-30).
+ */
+function normalizeDate(date: DateInput): string {
+  const d = getLocalDateObject(date);
+  const formatted = formatLocalDate(d);
+  if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && formatted !== date) {
+    throw new TypeError(`Invalid calendar date: ${date}`);
+  }
+  return formatted;
+}
+
 /** Creates an isolated calendar without changing the package's bundled defaults. */
 export function createHolidayCalendar(rows: readonly BOTHoliday[]) {
   const holidays = rows.map(row => ({ ...row })).sort((a, b) => a.Date.localeCompare(b.Date));
-  const holidaySet = new Set(holidays.map(row => row.Date));
+  const holidayMap = new Map<string, BOTHoliday>(holidays.map(row => [row.Date, row]));
   const years = new Set(holidays.map(row => Number(row.Date.slice(0, 4))));
   const coveredYears: readonly number[] = Object.freeze([...years].sort((a, b) => a - b));
 
   function classifyDay(date: DateInput): 'holiday' | 'weekend' | 'business' | 'unknown' {
     const formatted = normalizeDate(date);
+    if (holidayMap.has(formatted)) return 'holiday';
     const parsed = getLocalDateObject(date);
-    if (normalizeDate(parsed) !== formatted) throw new TypeError('Invalid calendar date');
-    if (holidaySet.has(formatted)) return 'holiday';
     const day = parsed.getDay();
     if (day === 0 || day === 6) return 'weekend';
     return years.has(Number(formatted.slice(0, 4))) ? 'business' : 'unknown';
@@ -66,7 +71,7 @@ export function createHolidayCalendar(rows: readonly BOTHoliday[]) {
    */
   function isHoliday(date: DateInput): boolean {
     const formatted = normalizeDate(date);
-    return holidaySet.has(formatted);
+    return holidayMap.has(formatted);
   }
 
   /**
@@ -76,7 +81,7 @@ export function createHolidayCalendar(rows: readonly BOTHoliday[]) {
    */
   function getHoliday(date: DateInput): BOTHoliday | null {
     const formatted = normalizeDate(date);
-    const row = holidays.find((h) => h.Date === formatted);
+    const row = holidayMap.get(formatted);
     return row ? { ...row } : null;
   }
 
