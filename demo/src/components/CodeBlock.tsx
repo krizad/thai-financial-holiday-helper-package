@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { IconCheck, IconCode, IconCopy } from './Icons';
 
 interface CodeBlockProps {
   title?: string;
@@ -24,8 +25,12 @@ export function CodeBlock({ title = 'TypeScript', code, lang = 'th' }: CodeBlock
   return (
     <div className="code-block">
       <div className="code-header">
-        <span className="code-title">{title}</span>
+        <span className="code-title">
+          <IconCode size={14} />
+          {title}
+        </span>
         <button type="button" className="code-copy-btn" onClick={handleCopy}>
+          {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
           {copyLabel}
         </button>
       </div>

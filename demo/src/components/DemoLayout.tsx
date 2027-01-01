@@ -1,4 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import {
+  IconCalendar,
+  IconCheck,
+  IconCopy,
+  IconGithub,
+  IconIdCard,
+  IconMapPin,
+  IconMoon,
+  IconPlay,
+  IconSun,
+} from './Icons';
 
 export type PackageId = 'thai-id' | 'thai-address' | 'thai-holiday';
 export type DemoLang = 'th' | 'en';
@@ -6,6 +17,7 @@ export type DemoLang = 'th' | 'en';
 export interface UseCaseItem {
   title: string;
   description: string;
+  icon?: ReactNode;
 }
 
 interface DemoLayoutProps {
@@ -21,26 +33,35 @@ interface DemoLayoutProps {
   children: ReactNode;
 }
 
-const SUITE_LINKS: { id: PackageId; label: string; url: string; pkg: string }[] = [
+const SUITE_LINKS: { id: PackageId; label: string; url: string; pkg: string; icon: ReactNode }[] = [
   {
     id: 'thai-id',
     label: 'Thai ID',
     url: 'https://krizad.github.io/thai-id-helper-package/',
     pkg: '@krizad/thai-id-helper',
+    icon: <IconIdCard size={14} />,
   },
   {
     id: 'thai-address',
     label: 'Thai Address',
     url: 'https://krizad.github.io/thai-address-helper-package/',
     pkg: '@krizad/thai-address-helper',
+    icon: <IconMapPin size={14} />,
   },
   {
     id: 'thai-holiday',
     label: 'Thai Holiday',
     url: 'https://krizad.github.io/thai-financial-holiday-helper-package/',
     pkg: '@krizad/thai-financial-holiday-helper',
+    icon: <IconCalendar size={14} />,
   },
 ];
+
+const ACTIVE_BRAND_ICON: Record<PackageId, ReactNode> = {
+  'thai-id': <IconIdCard size={16} />,
+  'thai-address': <IconMapPin size={16} />,
+  'thai-holiday': <IconCalendar size={16} />,
+};
 
 function getInitialTheme(): 'light' | 'dark' {
   if (typeof window === 'undefined') return 'light';
@@ -131,7 +152,7 @@ export function DemoLayout({
       <nav className="navbar">
         <div className="navbar-inner">
           <a href="#top" className="brand">
-            <span className="brand-mark">KZ</span>
+            <span className="brand-mark">{ACTIVE_BRAND_ICON[activePackage]}</span>
             <span>Thai Helpers</span>
           </a>
 
@@ -143,6 +164,7 @@ export function DemoLayout({
                 className={`suite-link ${item.id === activePackage ? 'active' : ''}`}
                 aria-current={item.id === activePackage ? 'page' : undefined}
               >
+                {item.icon}
                 {item.label}
               </a>
             ))}
@@ -183,9 +205,7 @@ export function DemoLayout({
               title={t.viewGithub}
               aria-label={t.viewGithub}
             >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.13-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
-              </svg>
+              <IconGithub size={17} />
             </a>
             <button
               type="button"
@@ -194,23 +214,7 @@ export function DemoLayout({
               title={t.toggleTheme}
               aria-label={t.toggleTheme}
             >
-              {theme === 'light' ? (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
-              ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="5" />
-                  <line x1="12" y1="1" x2="12" y2="3" />
-                  <line x1="12" y1="21" x2="12" y2="23" />
-                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                  <line x1="1" y1="12" x2="3" y2="12" />
-                  <line x1="21" y1="12" x2="23" y2="12" />
-                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                </svg>
-              )}
+              {theme === 'light' ? <IconMoon size={16} /> : <IconSun size={16} />}
             </button>
           </div>
         </div>
@@ -218,7 +222,10 @@ export function DemoLayout({
 
       <main className="page-container" id="top">
         <header className="hero">
-          <div className="hero-badge">{badgeText}</div>
+          <div className="hero-badge">
+            {ACTIVE_BRAND_ICON[activePackage]}
+            {badgeText}
+          </div>
           <div>
             <span className="hero-pkg">{packageName}</span>
           </div>
@@ -232,13 +239,16 @@ export function DemoLayout({
                 {installCmd}
               </span>
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyInstall}>
+                {copiedInstall ? <IconCheck size={14} /> : <IconCopy size={14} />}
                 {copiedInstall ? t.copied : t.copy}
               </button>
             </div>
             <a href="#playground" className="btn btn-primary">
+              <IconPlay size={15} />
               {t.tryNow}
             </a>
             <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
+              <IconGithub size={15} />
               GitHub Repository
             </a>
           </div>
@@ -246,6 +256,7 @@ export function DemoLayout({
           <div className="use-cases">
             {useCases.map((item) => (
               <div key={item.title} className="use-case-card">
+                {item.icon && <div className="use-case-icon">{item.icon}</div>}
                 <div className="use-case-title">{item.title}</div>
                 <p className="use-case-desc">{item.description}</p>
               </div>
@@ -265,7 +276,8 @@ export function DemoLayout({
           </div>
           <div className="footer-links">
             {SUITE_LINKS.map((item) => (
-              <a key={item.id} href={item.url}>
+              <a key={item.id} href={item.url} className="inline-heading">
+                {item.icon}
                 {item.pkg}
               </a>
             ))}

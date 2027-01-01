@@ -16,6 +16,14 @@ import {
 } from '@krizad/thai-financial-holiday-helper';
 import { DemoLayout, useDemoLang, type DemoLang } from './components/DemoLayout';
 import { CodeBlock } from './components/CodeBlock';
+import {
+  IconCalculator,
+  IconCalendar,
+  IconClock,
+  IconCode,
+  IconGlobe,
+  IconTerminal,
+} from './components/Icons';
 
 type PlaygroundTab = 'check' | 'calc' | 'calendar';
 
@@ -490,6 +498,15 @@ function App() {
   const yearsDesc = useMemo(() => [...coveredYears].sort((a, b) => b - a), []);
   const weekendPreset = useMemo(() => findNextWeekend(defaultYear), [defaultYear]);
 
+  const useCasesWithIcons = c.useCases.map((item, idx) => ({
+    ...item,
+    icon: [
+      <IconCalendar key="calendar" size={18} />,
+      <IconCalculator key="calc" size={18} />,
+      <IconGlobe key="globe" size={18} />,
+    ][idx],
+  }));
+
   return (
     <DemoLayout
       activePackage="thai-holiday"
@@ -497,13 +514,18 @@ function App() {
       title={c.title}
       subtitle={c.subtitle(coveredYears[0], latestCoveredYear)}
       githubUrl="https://github.com/krizad/thai-financial-holiday-helper-package"
-      useCases={c.useCases}
+      useCases={useCasesWithIcons}
       lang={lang}
       onLangChange={setLang}
     >
       <section className="section" id="playground">
         <div className="section-header">
-          <h2 className="section-title">{c.playgroundTitle}</h2>
+          <h2 className="section-title section-title-row">
+            <span className="section-title-icon">
+              <IconTerminal size={17} />
+            </span>
+            {c.playgroundTitle}
+          </h2>
           <p className="section-desc">{c.playgroundDesc}</p>
         </div>
 
@@ -516,6 +538,7 @@ function App() {
               className={`tab-btn ${activeTab === 'check' ? 'active' : ''}`}
               onClick={() => setActiveTab('check')}
             >
+              <IconCalendar size={14} />
               {c.tabCheck}
             </button>
             <button
@@ -525,6 +548,7 @@ function App() {
               className={`tab-btn ${activeTab === 'calc' ? 'active' : ''}`}
               onClick={() => setActiveTab('calc')}
             >
+              <IconCalculator size={14} />
               {c.tabCalc}
             </button>
             <button
@@ -534,6 +558,7 @@ function App() {
               className={`tab-btn ${activeTab === 'calendar' ? 'active' : ''}`}
               onClick={() => setActiveTab('calendar')}
             >
+              <IconClock size={14} />
               {c.tabCalendar}
             </button>
           </div>
@@ -806,7 +831,12 @@ function App() {
 
       <section className="section" id="examples">
         <div className="section-header">
-          <h2 className="section-title">{c.examplesTitle}</h2>
+          <h2 className="section-title section-title-row">
+            <span className="section-title-icon">
+              <IconCode size={17} />
+            </span>
+            {c.examplesTitle}
+          </h2>
           <p className="section-desc">{c.examplesDesc}</p>
         </div>
 

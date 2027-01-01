@@ -182,6 +182,7 @@ pre,
 .suite-link {
   display: inline-flex;
   align-items: center;
+  gap: 0.38rem;
   padding: 0.3rem 0.7rem;
   border-radius: 7px;
   font-size: 0.82rem;
@@ -379,6 +380,47 @@ pre,
   box-shadow: var(--shadow-sm);
 }
 
+.use-case-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-bottom: 0.75rem;
+}
+
+.section-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.section-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.inline-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.inline-heading svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
 .use-case-title {
   font-size: 0.95rem;
   font-weight: 600;
@@ -445,6 +487,9 @@ pre,
 }
 
 .tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   border: none;
   background: transparent;
   color: var(--text-muted);
@@ -805,12 +850,18 @@ pre,
 }
 
 .code-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-family: var(--font-mono);
   font-size: 0.76rem;
   color: #cbd5e1;
 }
 
 .code-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: #e2e8f0;
